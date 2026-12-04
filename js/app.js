@@ -72,7 +72,7 @@ function renderLibrary() {
 
 function renderNavigation() {
   all('[data-screen]').forEach(element => { element.hidden = element.dataset.screen !== state.page; });
-  all('.cf-nav[data-go]').forEach(element => {
+  all('.cf-nav[data-go], .cf-top a[data-go]').forEach(element => {
     if (element.dataset.go === state.page) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
   });
@@ -294,7 +294,8 @@ async function submitOrder(event) {
   if (number) {
     form.reset();
     setDialogContent('order-success', 'Заказ принят', 'Свяжемся с вами, чтобы уточнить состав, стоимость и сроки.');
-    setText('[data-order-number]', `Заказ №${number}`);
+    setText('[data-order-number]', number);
+    setText('[data-order-copy-status]', '');
     find('[data-track-order]').href = `#/orders/${number}`;
     setText('[data-summary-status]', `Заказ №${number} принят.`);
     find('[data-order-done]').focus();
@@ -481,6 +482,11 @@ const copyMessages = {
     label: 'Ссылка для копирования',
     select: 'Выделить ссылку',
   },
+  order: {
+    pending: 'Копируем номер…',
+    success: 'Номер заказа скопирован.',
+    fallback: 'Скопируйте выделенный номер вручную.',
+  },
 };
 
 function openCopyFallback(text, messages) {
@@ -491,7 +497,7 @@ function openCopyFallback(text, messages) {
   selectCopyText();
 }
 
-async function copyText(text, type, button, status) {
+async function copyText(text, type, button, status, onFallback = openCopyFallback) {
   if (button.getAttribute('aria-busy') === 'true') return;
   const messages = copyMessages[type];
   button.setAttribute('aria-busy', 'true');
@@ -502,7 +508,7 @@ async function copyText(text, type, button, status) {
     status.textContent = messages.success;
   } catch {
     status.textContent = messages.fallback;
-    if (button.getClientRects().length > 0) openCopyFallback(text, messages);
+    if (button.getClientRects().length > 0) onFallback(text, messages);
   } finally {
     button.removeAttribute('aria-busy');
   }
@@ -546,6 +552,11 @@ const actions = {
   'paste-import': importPastedJSON,
   discuss: openRequest,
   order: openOrder,
+  'copy-order-number': (_, button) => {
+    const number = find('[data-order-number]');
+    return copyText(number.textContent, 'order', button, find('[data-order-copy-status]'),
+      () => window.getSelection()?.selectAllChildren(number));
+  },
   close: closeRequest,
   download: () => downloadVariant(),
   'select-request': () => { const field = find('[data-request]'); field.focus(); field.select(); },
@@ -612,7 +623,8 @@ function handleModalKey(event) {
     return;
   }
   if (event.key !== 'Tab') return;
-  const items = all('[data-modal] button, [data-modal] textarea, [data-modal] input').filter(element => !element.disabled && element.getClientRects().length > 0);
+  const items = [...find('[data-modal]').querySelectorAll('button, textarea, input, a[href]')]
+    .filter(element => !element.disabled && element.getClientRects().length > 0);
   const first = items[0];
   const last = items.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }

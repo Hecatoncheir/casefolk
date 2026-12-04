@@ -23,6 +23,7 @@
       <button class="cf-nav" data-go="builds">Мои сборки<span class="cf-save-chip" hidden>0</span></button>
     </nav>
     <button class="cf-button cf-light" data-action="discuss">Состав сборки ↗</button>
+    <a class="cf-button cf-light cf-order-status-link" href="#/orders" data-go="orders">Статус заказа</a>
   </header>
   <noscript><p class="cf-no-script">Для работы конструктора включите JavaScript. <a href="./brand.html">Логотип и иконки SVG</a> доступны без него.</p></noscript>
   <main id="main-content">
@@ -124,7 +125,7 @@
     </section>
   </main>
   <input type="file" data-import-file accept=".json,application/json" aria-label="Импортировать сборку из JSON" hidden>
-  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="#/orders">Статус заказа</a><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG ↗</a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
+  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG ↗</a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
   <div class="cf-prototype-note">Демонстрационный проект · стилизованный предпросмотр · совместимость не подтверждена</div>
   <div class="cf-modal-layer" data-modal hidden>
     <section class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="cf-modal-title" aria-describedby="cf-modal-description">
@@ -154,7 +155,13 @@
         <div class="cf-actions"><button class="cf-button" type="submit" data-order-submit>Отправить заказ</button><button class="cf-button cf-light" type="button" data-action="close">Отмена</button></div>
       </form>
       <div data-order-success hidden>
-        <p class="cf-order-receipt" data-order-number role="status"></p>
+        <div class="cf-order-receipt">
+          <span role="status">Заказ №<span data-order-number></span></span>
+          <button class="cf-order-copy" type="button" data-action="copy-order-number" aria-label="Скопировать номер заказа" title="Скопировать номер заказа">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          </button>
+        </div>
+        <p class="cf-order-copy-status" data-order-copy-status role="status"></p>
         <div class="cf-actions"><button class="cf-button" type="button" data-action="close" data-order-done>Готово</button><a class="cf-button cf-light" data-track-order href="#/orders">Статус заказа</a></div>
       </div>
     </section>

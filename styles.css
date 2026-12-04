@@ -139,6 +139,8 @@
 #casefolk-preview .cf-modal textarea{font:11px/1.8 'Nunito Sans',Arial,sans-serif;width:100%;height:210px;resize:vertical;background:var(--cf-white);border:1px solid var(--cf-line);border-radius:10px;color:var(--cf-ink);padding:13px}
 #casefolk-preview .cf-save-chip{font-size:9px;background:var(--cf-accent);border-radius:20px;padding:2px 6px;margin-left:5px}
 #casefolk-preview .cf-top .cf-button{min-height:36px;padding:8px 13px;font-size:10px;white-space:nowrap}
+#casefolk-preview .cf-top .cf-order-status-link{background:var(--cf-accent)}
+#casefolk-preview .cf-order-status-link[aria-current=page]{text-decoration:underline;text-underline-offset:3px}
 @media(min-width:1100px){#casefolk-preview .cf-hero h1{font-size:64px}}
 @media(max-width:850px){#casefolk-preview .cf-wrap{padding-inline:28px}#casefolk-preview .cf-top{padding-inline:28px;gap:15px}#casefolk-preview .cf-top nav{gap:16px}#casefolk-preview .cf-top nav .cf-nav:nth-child(3){display:none}#casefolk-preview .cf-hero h1{font-size:49px;letter-spacing:-2.3px}#casefolk-preview .cf-config-grid{gap:20px}#casefolk-preview .cf-service{gap:8px}#casefolk-preview .cf-service-icon{width:48px}#casefolk-preview .cf-footer{padding-inline:28px}}
 @media(max-width:620px){#casefolk-preview .cf-wrap{padding-inline:21px}#casefolk-preview .cf-top{padding:10px 20px;min-height:76px;gap:10px;flex-wrap:wrap}#casefolk-preview .cf-top nav{gap:13px}#casefolk-preview .cf-top .cf-button{display:none}#casefolk-preview .cf-nav{font-size:10px}#casefolk-preview .cf-hero{grid-template-columns:1fr;padding-top:30px;gap:12px}#casefolk-preview .cf-hero h1{font-size:51px;letter-spacing:-2.3px;max-width:420px}#casefolk-preview .cf-hero-copy{max-width:340px;font-size:12px}#casefolk-preview .cf-eyebrow{font-size:9px;letter-spacing:1.2px}#casefolk-preview .cf-hero-scene{max-width:400px;width:100%;margin:0 auto}#casefolk-preview .cf-hero-label{right:1px;top:10px}#casefolk-preview .cf-services{grid-template-columns:1fr;padding-block:19px;gap:15px}#casefolk-preview .cf-service-icon{width:52px}#casefolk-preview .cf-service h3{font-size:12px}#casefolk-preview .cf-service p{font-size:11px}#casefolk-preview .cf-section-top{display:block}#casefolk-preview .cf-section-top p{margin-top:12px;max-width:310px}#casefolk-preview h2{font-size:28px}#casefolk-preview .cf-choice-grid{grid-template-columns:1fr}#casefolk-preview .cf-process{grid-template-columns:1fr;padding:25px;gap:22px}#casefolk-preview .cf-start{padding-block:32px}#casefolk-preview .cf-config-head h1{font-size:33px}#casefolk-preview .cf-config-grid{grid-template-columns:1fr;gap:24px;padding-top:20px}#casefolk-preview .cf-preview-column{position:static}#casefolk-preview .cf-preview-box{padding:18px 16px;max-width:440px;margin:auto}#casefolk-preview .cf-preview-box .cf-scene{max-height:310px}#casefolk-preview .cf-help{max-width:440px;margin:13px auto 0}#casefolk-preview .cf-steps{gap:14px}#casefolk-preview .cf-step{font-size:10px;gap:5px}#casefolk-preview .cf-step-num{width:23px;height:23px}#casefolk-preview .cf-option legend{font-size:13px}#casefolk-preview .cf-swatch{width:34px;height:34px}#casefolk-preview .cf-material strong{font-size:13px}#casefolk-preview .cf-material small,#casefolk-preview .cf-size small,#casefolk-preview .cf-hint{font-size:10px}#casefolk-preview .cf-color-label,#casefolk-preview .cf-form-row{font-size:12px}#casefolk-preview .cf-select{font-size:16px}#casefolk-preview .cf-component-field{font-size:12px}#casefolk-preview .cf-component-field .cf-select{font-size:16px}#casefolk-preview .cf-footer{padding-inline:21px}#casefolk-preview .cf-button{font-size:11px}#casefolk-preview .cf-modal-layer{padding:60px 14px}#casefolk-preview .cf-modal{padding:20px}#casefolk-preview .cf-swatches{gap:14px}#casefolk-preview .cf-summary-list div{font-size:11px}}
@@ -161,6 +163,16 @@
 #casefolk-preview .cf-no-script{padding:18px;margin:20px;border:1px solid #d8d6c8;border-radius:12px;font-size:14px}
 #casefolk-preview .cf-modal-layer{position:fixed;overflow:auto;align-items:center;padding:30px 20px}
 #casefolk-preview .cf-modal{position:relative;top:auto;max-height:calc(100dvh - 60px);overflow:auto}
+@media(max-width:750px){
+  #casefolk-preview .cf-top{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #casefolk-preview .cf-top .cf-brand{justify-self:start}
+  #casefolk-preview .cf-top nav{grid-column:1/-1;grid-row:2;margin-left:0}
+  #casefolk-preview .cf-top .cf-order-status-link{display:inline-flex;grid-column:2;grid-row:1;min-height:44px}
+}
+@media(min-width:621px) and (max-width:750px){
+  #casefolk-preview .cf-top nav{grid-column:1}
+  #casefolk-preview .cf-top [data-action=discuss]{grid-column:2;grid-row:2;justify-self:end}
+}
 @media(max-width:850px){#casefolk-preview .cf-wordmark{width:160px}}
 @media(max-width:620px){#casefolk-preview .cf-wordmark{width:145px}#casefolk-preview .cf-footer{font-size:11px}#casefolk-preview .cf-nav{min-height:44px}#casefolk-preview .cf-view-switch button{min-height:44px}#casefolk-preview .cf-option legend{margin-top:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -188,7 +200,13 @@
 #casefolk-preview .cf-name-input:focus-visible{outline:3px solid #677b45;outline-offset:3px}
 
 #casefolk-preview .cf-order-form{display:grid;gap:12px}
-#casefolk-preview .cf-modal .cf-order-receipt{padding:10px 12px;border-radius:8px;background:var(--cf-accent);color:var(--cf-ink);font-size:15px;font-weight:800;overflow-wrap:anywhere;user-select:text}
+#casefolk-preview .cf-order-receipt{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 0 12px;border-radius:8px;background:var(--cf-accent);font-size:15px;font-weight:800}
+#casefolk-preview .cf-order-receipt>span{padding-block:8px;overflow-wrap:anywhere;user-select:text}
+#casefolk-preview .cf-order-copy{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent}
+#casefolk-preview .cf-order-copy:hover{background:#20251e14}
+#casefolk-preview .cf-order-copy:focus-visible{outline-offset:-3px}
+#casefolk-preview .cf-modal .cf-order-copy-status{margin:0}
+#casefolk-preview .cf-modal .cf-order-copy-status:not(:empty){margin-top:5px}
 #casefolk-preview .cf-order-field{display:grid;gap:4px;font-size:13px;font-weight:700}
 #casefolk-preview .cf-order-field input,#casefolk-preview .cf-order-field textarea{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--cf-line);border-radius:8px;background:var(--cf-white);color:var(--cf-ink);font:inherit}
 #casefolk-preview .cf-order-field textarea{height:auto;min-height:80px}
@@ -218,6 +236,8 @@
 #casefolk-preview .cf-orders-list button:hover{border-color:var(--cf-muted)}
 #casefolk-preview .cf-orders-list small{display:block;color:var(--cf-muted);margin-top:5px}
 #casefolk-preview .cf-order-detail dd{white-space:pre-wrap}
+#casefolk-preview .cf-order-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
+#casefolk-preview .cf-button.cf-light.cf-order-delete{color:#8e3023;border-color:currentColor}
 #casefolk-preview .cf-order-status-form,#casefolk-preview .cf-tracking-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:12px 0}
 #casefolk-preview .cf-order-status-form p{flex-basis:100%}
 #casefolk-preview [data-status-message]:empty{display:none}

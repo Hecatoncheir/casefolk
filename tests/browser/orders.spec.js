@@ -5,6 +5,26 @@ import { initial } from '../../js/config.js';
 import { buildShareURL } from '../../js/share-links.js';
 import { createSite } from '../../server/app.mjs';
 
+test('ссылка на статус заказа доступна справа в шапке на узком и широком экране', async ({ page }) => {
+  await page.goto('./#home');
+  const header = page.locator('.cf-top');
+  const status = header.getByRole('link', { name: 'Статус заказа' });
+  for (const width of [320, 390, 620, 621, 750, 751, 850, 851, 1100]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(status).toBeInViewport();
+    const gap = await header.evaluate(element => {
+      const link = element.querySelector('.cf-order-status-link');
+      return element.getBoundingClientRect().right - link.getBoundingClientRect().right;
+    });
+    expect(gap).toBeGreaterThanOrEqual(10);
+    expect(gap).toBeLessThanOrEqual(45);
+  }
+  await expect(page.locator('footer').getByRole('link', { name: 'Статус заказа' })).toHaveCount(0);
+  await status.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Статус заказа', exact: true })).toBeVisible();
+  await expect(status).toHaveAttribute('aria-current', 'page');
+});
+
 test('заказ на мобильном экране открывается в конструкторе из закрытого списка', async ({ browser }, testInfo) => {
   const credentials = { username: 'test-admin', password: 'test-password' };
   const server = createSite({ directory: testInfo.outputPath('orders'), user: credentials.username, password: credentials.password })
@@ -14,6 +34,14 @@ test('заказ на мобильном экране открывается в 
   const context = await browser.newContext({ httpCredentials: credentials, viewport: { width: 390, height: 850 } });
   try {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: async text => {
+          if (window.denyOrderCopy) throw new DOMException('Denied', 'NotAllowedError');
+          window.copiedOrderNumber = text;
+        },
+      } });
+    });
     const variant = { ...initial, frame: 'terracotta', panelType: 'clear' };
     await page.goto(buildShareURL(variant, 'Терракотовая сборка', base));
     await expect(page.getByLabel('Боковая панель')).toBeHidden();
@@ -29,13 +57,27 @@ test('заказ на мобильном экране открывается в 
     await form.getByLabel('Комментарий').fill('Связаться вечером');
     await form.getByRole('button', { name: 'Отправить заказ' }).click();
     await expect(page.getByRole('dialog', { name: 'Заказ принят' })).toBeVisible();
-    await expect(form.locator('[data-order-number]')).toHaveText(/^Заказ №\d+$/);
     const trackingLink = await form.getByRole('link', { name: 'Статус заказа' }).getAttribute('href');
     expect(trackingLink).toMatch(/^#\/orders\/\d+$/);
     const number = trackingLink.split('/').at(-1);
+    await expect(form.locator('[data-order-number]')).toHaveText(number);
     await expect(form.getByLabel('Электронная почта')).toBeHidden();
     const done = form.getByRole('button', { name: 'Готово' });
     await expect(done).toBeFocused();
+    const copy = form.getByRole('button', { name: 'Скопировать номер заказа' });
+    await page.keyboard.press('Shift+Tab');
+    await expect(copy).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(form.locator('[data-order-copy-status]')).toHaveText('Номер заказа скопирован.');
+    expect(await page.evaluate(() => window.copiedOrderNumber)).toBe(number);
+    await page.evaluate(() => { window.denyOrderCopy = true; });
+    await copy.click();
+    await expect(form.locator('[data-order-copy-status]')).toHaveText('Скопируйте выделенный номер вручную.');
+    expect(await page.evaluate(() => getSelection().toString())).toBe(number);
+    await page.keyboard.press('Tab');
+    await expect(done).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(form.getByRole('link', { name: 'Статус заказа' })).toBeFocused();
     await done.click();
     await expect(form).toBeHidden();
     await expect(page.locator('[data-summary-status]')).toHaveText(/Заказ №\d+ принят/);
@@ -91,7 +133,7 @@ test('заказ на мобильном экране открывается в 
     await page.reload();
     await expect(recipients).toHaveValue('orders@example.test\nmanager@example.test');
     await page.goto(`${base}#/orders`);
-    await page.getByLabel('Номер заказа').fill(number);
+    await page.getByLabel('Номер заказа', { exact: true }).fill(number);
     await page.getByRole('button', { name: 'Найти заказ' }).click();
     await expect(page).toHaveURL(`${base}${trackingLink}`);
     await expect(page.locator('[data-tracking-status]')).toContainText('В работе');
@@ -99,6 +141,20 @@ test('заказ на мобильном экране открывается в 
     await expect(page.locator('[data-tracking-result]')).not.toContainText('client@example.test');
     await page.reload();
     await expect(page.locator('[data-tracking-status]')).toContainText('В работе');
+
+    await page.goto(new URL('admin/', base).href);
+    await page.getByRole('button', { name: new RegExp(`Заказ №${number}`) }).click();
+    const remove = page.getByRole('button', { name: 'Удалить заказ' });
+    page.once('dialog', dialog => dialog.dismiss());
+    await remove.click();
+    await expect(remove).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await remove.click();
+    await expect(page.locator('[data-detail-status]')).toHaveText(`Заказ №${number} удалён.`);
+    await expect(page.locator('[data-list-status]')).toHaveText('Заказы не найдены.');
+    await expect(page.getByRole('button', { name: 'Экспорт отфильтрованных заказов' })).toBeDisabled();
+    await page.goto(`${base}${trackingLink}`);
+    await expect(page.locator('[data-tracking-message]')).toHaveText('Заказ не найден. Проверьте номер.');
   } finally {
     await context.close();
     await new Promise(resolve => server.close(resolve));

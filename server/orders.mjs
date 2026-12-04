@@ -7,6 +7,7 @@ import { orderStatus, orderStatuses } from '../js/order-status.js';
 import { validMailbox } from './email-address.mjs';
 
 const fileKey = /^\d{19}-\d{2}_\d{2}_\d{4}$/;
+const pendingWrites = new Map();
 const calendar = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
 });
@@ -68,10 +69,15 @@ export async function createOrder(directory, payload) {
   }
 }
 
-export async function readOrder(directory, id) {
+function orderFile(directory, id) {
   if (!fileKey.test(id)) throw new RequestError(404, 'Заказ не найден.');
+  return path.resolve(directory, `${id}.json`);
+}
+
+export async function readOrder(directory, id) {
+  const file = orderFile(directory, id);
   try {
-    return JSON.parse(await readFile(path.join(directory, `${id}.json`), 'utf8'));
+    return JSON.parse(await readFile(file, 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') throw new RequestError(404, 'Заказ не найден.');
     throw error;
@@ -88,7 +94,11 @@ async function orderKeys(directory) {
 }
 
 export async function readOrders(directory) {
-  return Promise.all((await orderKeys(directory)).sort().reverse().map(key => readOrder(directory, key)));
+  const orders = await Promise.all((await orderKeys(directory)).sort().reverse().map(key => readOrder(directory, key).catch(error => {
+    if (error.status === 404) return null;
+    throw error;
+  })));
+  return orders.filter(Boolean);
 }
 
 export async function readPublicOrder(directory, number) {
@@ -99,18 +109,36 @@ export async function readPublicOrder(directory, number) {
   return { number: order.number, date: order.date, config: sanitize(order.config), status: orderStatus(order) };
 }
 
+async function writeOrder(file, write) {
+  const previous = pendingWrites.get(file) ?? Promise.resolve();
+  const current = previous.catch(() => {}).then(write);
+  pendingWrites.set(file, current);
+  try {
+    return await current;
+  } finally {
+    if (pendingWrites.get(file) === current) pendingWrites.delete(file);
+  }
+}
+
 export async function updateOrderStatus(directory, id, status) {
   if (typeof status !== 'string' || !Object.hasOwn(orderStatuses, status)) throw new RequestError(400, 'Выберите статус заказа.');
-  const order = await readOrder(directory, id);
-  const updated = { ...order, status };
-  const temporary = path.join(directory, `.${randomUUID()}.tmp`);
-  try {
-    await writeFile(temporary, `${JSON.stringify(updated, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
-    await rename(temporary, path.join(directory, `${id}.json`));
-  } finally {
-    await rm(temporary, { force: true });
-  }
-  return { status };
+  const file = orderFile(directory, id);
+  return writeOrder(file, async () => {
+    const updated = { ...await readOrder(directory, id), status };
+    const temporary = path.join(directory, `.${randomUUID()}.tmp`);
+    try {
+      await writeFile(temporary, `${JSON.stringify(updated, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
+      await rename(temporary, file);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+    return { status };
+  });
+}
+
+export async function removeOrder(directory, id) {
+  const file = orderFile(directory, id);
+  await writeOrder(file, () => rm(file, { force: true }));
 }
 
 export async function listOrders(directory) {

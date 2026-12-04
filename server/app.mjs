@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createOrder, listOrders, readOrder, readOrders, readPublicOrder, RequestError, updateOrderStatus } from './orders.mjs';
+import { createOrder, listOrders, readOrder, readOrders, readPublicOrder, removeOrder, RequestError, updateOrderStatus } from './orders.mjs';
 import { filterOrders } from './order-filters.js';
 import { configuredSmtp, notifyNewOrder, readRecipients, saveRecipients } from './notifications.mjs';
 
@@ -107,7 +107,9 @@ export function createSite({
     const saveMail = pathname === '/admin/api/notifications' && request.method === 'PUT';
     const statusMatch = /^\/admin\/api\/orders\/([^/]+)\/status$/.exec(pathname);
     const saveStatus = statusMatch && request.method === 'PUT';
-    if (!exportList && !saveMail && !saveStatus && !['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
+    const orderMatch = /^\/admin\/api\/orders\/([^/]+)(\/export)?$/.exec(pathname);
+    const deleteOrder = orderMatch && !orderMatch[2] && request.method === 'DELETE';
+    if (!exportList && !saveMail && !saveStatus && !deleteOrder && !['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
     if (pathname === '/admin') return response.writeHead(308, { Location: `${base}/admin/` }).end();
     const authorization = /^Basic (\S+)$/i.exec(request.headers.authorization || '')?.[1] || '';
     if (!timingSafeEqual(credentials, digest(Buffer.from(authorization, 'base64')))) {
@@ -134,9 +136,13 @@ export function createSite({
       const orders = filterOrders(await readOrders(directory), filters);
       return downloadJson(response, orders, `casefolk-orders-${new Date().toISOString().slice(0, 10)}.json`);
     }
-    const match = /^\/admin\/api\/orders\/([^/]+)(\/export)?$/.exec(pathname);
-    if (match) {
-      const [, id, exportOrder] = match;
+    if (orderMatch) {
+      const [, id, exportOrder] = orderMatch;
+      if (deleteOrder) {
+        requireMatchingOrigin(request, origin);
+        await removeOrder(directory, id);
+        return response.writeHead(204).end();
+      }
       const order = await readOrder(directory, id);
       return exportOrder ? downloadJson(response, order, `${id}.json`) : json(response, 200, order);
     }

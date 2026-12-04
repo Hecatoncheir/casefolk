@@ -13,6 +13,7 @@ const exportButton = find('[data-export-orders]');
 const exportStatus = find('[data-export-status]');
 const detail = find('[data-detail]');
 const detailStatus = find('[data-detail-status]');
+const deleteButton = find('[data-delete-order]');
 const statusForm = find('[data-order-status-form]');
 const statusSelect = statusForm.elements.status;
 statusSelect.replaceChildren(...Object.entries(orderStatuses).map(([value, name]) => new Option(name, value)));
@@ -91,16 +92,17 @@ function showRows(target, entries) {
 
 async function openOrder(id) {
   const request = ++detailRequest;
+  detail.dataset.id = id;
   detail.hidden = true;
   detailStatus.textContent = 'Загрузка заказа…';
   try {
     const order = await getOrders(`/${encodeURIComponent(id)}`);
     if (request !== detailRequest) return;
     find('[data-order-title]').textContent = `Заказ №${order.number}`;
-    statusForm.dataset.id = order.id;
     statusSelect.value = orderStatus(order);
     statusSelect.disabled = false;
     statusForm.querySelector('button').disabled = false;
+    deleteButton.disabled = false;
     find('[data-status-message]').textContent = '';
     showRows(find('[data-order-contact]'), [
       ['Имя', order.contact.name], ['Телефон', order.contact.phone], ['Электронная почта', order.contact.email],
@@ -115,6 +117,32 @@ async function openOrder(id) {
   }
 }
 
+async function deleteOrder() {
+  const { id } = detail.dataset;
+  const title = find('[data-order-title]').textContent;
+  if (!window.confirm(`Удалить «${title}»? Файл JSON будет удалён без возможности восстановления.`)) return;
+  deleteButton.disabled = true;
+  detailStatus.textContent = '';
+  try {
+    const response = await fetch(`./api/orders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error();
+    orders = orders.filter(order => order.id !== id);
+    renderList();
+    if (detail.dataset.id === id) {
+      const restoreFocus = detail.contains(document.activeElement) || document.activeElement === document.body;
+      detailRequest += 1;
+      detail.hidden = true;
+      delete detail.dataset.id;
+      detailStatus.textContent = `${title} удалён.`;
+      if (restoreFocus) (list.querySelector('[data-open-order]') || filters.elements.search).focus();
+    }
+  } catch {
+    if (detail.dataset.id === id) detailStatus.textContent = 'Не удалось удалить заказ. Попробуйте ещё раз.';
+  } finally {
+    if (detail.dataset.id === id) deleteButton.disabled = false;
+  }
+}
+
 statusForm.addEventListener('submit', async event => {
   event.preventDefault();
   const request = detailRequest;
@@ -125,7 +153,7 @@ statusForm.addEventListener('submit', async event => {
   statusSelect.disabled = true;
   message.textContent = '';
   try {
-    const response = await fetch(`./api/orders/${encodeURIComponent(statusForm.dataset.id)}/status`, {
+    const response = await fetch(`./api/orders/${encodeURIComponent(detail.dataset.id)}/status`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: statusSelect.value }),
     });
     if (!response.ok) throw new Error();
@@ -145,6 +173,7 @@ filters.addEventListener('input', renderList);
 bindOrderCalendar(find('[data-date-range]'));
 bindNotifications();
 exportButton.addEventListener('click', exportOrders);
+deleteButton.addEventListener('click', deleteOrder);
 list.addEventListener('click', event => {
   const button = event.target.closest('[data-open-order]');
   if (button) openOrder(button.dataset.openOrder);

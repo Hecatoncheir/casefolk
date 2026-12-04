@@ -144,6 +144,73 @@ test('клиентское письмо содержит номер, стату�
   }
 });
 
+test('после записи заказа HTML-письмо отправляется только на указанный клиентом адрес', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory, { smtp: {
+    host: 'smtp.resend.com', user: 'resend', password: 're_test', from: 'orders@example.test',
+  } });
+  const send = globalThis.fetch;
+  const deliveries = [];
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://api.resend.com/emails') return send(url, options);
+    deliveries.push({ ...JSON.parse(options.body), files: readdir(directory), key: options.headers['Idempotency-Key'] });
+    return Promise.resolve(Response.json({ id: 'test-delivery' }));
+  });
+  const response = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(sample) });
+  assert.equal(response.status, 201);
+  const { number } = await response.json();
+  assert.equal(deliveries.length, 1);
+  const [delivery] = deliveries;
+  const [filename] = await delivery.files;
+  assert.ok(filename.startsWith(`${number}-`));
+  const stored = JSON.parse(await readFile(path.join(directory, filename), 'utf8'));
+  assert.equal(stored.number, number);
+  assert.deepEqual(delivery.to, [sample.contact.email]);
+  assert.equal(delivery.from, 'orders@example.test');
+  assert.equal(delivery.subject, `Casefolk Заказ №${number}`);
+  assert.equal(delivery.key, `casefolk-order/${number}/customer`);
+  assert.ok(delivery.html.includes(`href="${base}/#/orders/${number}"`));
+  assert.match(delivery.html, /<h1[^>]*>Заказ принят<\/h1>/);
+  assert.ok(delivery.text.includes(`${base}/#/orders/${number}`));
+
+  const withoutEmail = { ...sample, contact: { name: 'Клиент с телефоном', phone: '+79991234567' } };
+  const phoneOrder = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(withoutEmail) });
+  assert.equal(phoneOrder.status, 201);
+  assert.equal(deliveries.length, 1);
+});
+
+test('удаление требует авторизации и убирает только файл выбранного заказа', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const auth = { ...headers, authorization };
+  const create = () => fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(sample) });
+  const created = await create();
+  assert.equal(created.status, 201);
+  const { number } = await created.json();
+  assert.equal((await create()).status, 201);
+  const [filename] = (await readdir(directory)).filter(name => name.startsWith(`${number}-`));
+  const order = `${base}/admin/api/orders/${filename.slice(0, -5)}`;
+
+  assert.equal((await fetch(order, { method: 'DELETE' })).status, 401);
+  assert.equal((await fetch(order, { method: 'DELETE', headers: { ...auth, Origin: 'https://other.example.test' } })).status, 403);
+  assert.equal((await fetch(`${base}/admin/api/orders/notification-recipients`, { method: 'DELETE', headers: auth })).status, 404);
+  assert.equal((await readdir(directory)).length, 2);
+
+  const [removed, updated] = await Promise.all([
+    fetch(order, { method: 'DELETE', headers: auth }),
+    fetch(`${order}/status`, { method: 'PUT', headers: auth, body: JSON.stringify({ status: 'in_progress' }) }),
+  ]);
+  assert.equal(removed.status, 204);
+  assert.ok([200, 404].includes(updated.status));
+  assert.equal((await fetch(order, { method: 'DELETE', headers: auth })).status, 204);
+  assert.equal((await fetch(`${order}/export`, { headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/api/orders/${number}`)).status, 404);
+  const remaining = await (await fetch(`${base}/admin/api/orders`, { headers: auth })).json();
+  assert.equal(remaining.length, 1);
+  assert.notEqual(remaining[0].number, number);
+  assert.deepEqual(await readdir(directory), [`${remaining[0].id}.json`]);
+});
+
 test('экспорт требует входа и сохраняет полные данные выбранных заказов', async t => {
   const directory = await orderDirectory(t);
   const base = await startSite(t, directory);

@@ -133,6 +133,31 @@ async function sendMail(smtp, recipients, message) {
   }
 }
 
+async function sendCustomerEmail(smtp, order, origin) {
+  const recipient = order.contact.email;
+  const message = customerOrderEmail(order, origin);
+  if (smtp.host !== 'smtp.resend.com' || smtp.user !== 'resend' || !smtp.password.startsWith('re_')) {
+    return sendMail(smtp, [recipient], smtpMessage(smtp.from, `<${recipient}>`, message));
+  }
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(12000),
+    headers: {
+      Authorization: `Bearer ${smtp.password}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': `casefolk-order/${order.number}/customer`,
+    },
+    body: JSON.stringify({ ...message, subject: `Casefolk ${message.subject}`, from: smtp.from, to: [recipient] }),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Resend вернул HTTP ${response.status} при отправке клиенту.`);
+  }
+  const { id } = await response.json();
+  console.info('Resend принял письмо клиенту:', order.number, id);
+}
+
 export async function notifyNewOrder(directory, smtp, order, origin) {
   const adminUrl = new URL('/casefolk/admin/', origin).href;
   const deliveries = [readRecipients(directory).then(recipients => sendMail(smtp, recipients, smtpMessage(
@@ -141,11 +166,7 @@ export async function notifyNewOrder(directory, smtp, order, origin) {
       text: `Поступил заказ №${order.number}.\n\nОткройте раздел заказов в Casefolk.\n${adminUrl}`,
     },
   )))];
-  if (order.contact.email) {
-    deliveries.push(sendMail(smtp, [order.contact.email], smtpMessage(
-      smtp.from, `<${order.contact.email}>`, customerOrderEmail(order, origin),
-    )));
-  }
+  if (order.contact.email) deliveries.push(sendCustomerEmail(smtp, order, origin));
   const results = await Promise.allSettled(deliveries);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) throw new Error(failures.map(result => result.reason.message).join(' '));
