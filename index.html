@@ -108,14 +108,28 @@
       <div class="cf-builds-empty" data-builds-empty><img src="./assets/svg/mascot-case.svg" width="144" height="120" alt=""><h2>Здесь будут ваши сборки.</h2><p>Настройте первый вариант в конструкторе и сохраните его. Или начните с импорта JSON.</p></div>
       <div class="cf-builds-grid" data-builds-grid></div>
     </section>
+    <section class="cf-tracking-page cf-wrap" data-screen="orders" hidden>
+      <h1>Статус заказа</h1>
+      <form class="cf-tracking-form" data-tracking-form>
+        <label class="cf-order-field">Номер заказа<input name="number" inputmode="numeric" maxlength="19" pattern="[0-9]+" required></label>
+        <button class="cf-button" type="submit">Найти заказ</button>
+      </form>
+      <p class="cf-status" data-tracking-message role="status"></p>
+      <section class="cf-order-detail" data-tracking-result hidden>
+        <h2 data-tracking-title></h2>
+        <p data-tracking-status></p>
+        <h3>Состав сборки</h3>
+        <dl class="cf-summary-list" data-tracking-config></dl>
+      </section>
+    </section>
   </main>
   <input type="file" data-import-file accept=".json,application/json" aria-label="Импортировать сборку из JSON" hidden>
-  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG ↗</a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
+  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="#/orders">Статус заказа</a><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG ↗</a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
   <div class="cf-prototype-note">Демонстрационный проект · стилизованный предпросмотр · совместимость не подтверждена</div>
   <div class="cf-modal-layer" data-modal hidden>
-    <section class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="cf-modal-title">
+    <section class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="cf-modal-title" aria-describedby="cf-modal-description">
       <button class="cf-modal-close" data-action="close" aria-label="Закрыть">×</button>
-      <h2 id="cf-modal-title">Ваш вариант сборки</h2><p data-modal-description>Текст и JSON можно сохранить себе.</p>
+      <h2 id="cf-modal-title">Ваш вариант сборки</h2><p id="cf-modal-description" data-modal-description>Текст и JSON можно сохранить себе.</p>
       <div data-request-panel>
         <textarea data-request readonly aria-label="Состав заявки"></textarea>
         <div class="cf-actions"><button class="cf-button" data-action="select-request">Выделить состав</button><button class="cf-button cf-light" data-action="download">Скачать JSON</button><button class="cf-button cf-light" data-action="close">Вернуться</button></div>
@@ -139,6 +153,10 @@
         <p data-order-error class="cf-paste-error" role="alert"></p>
         <div class="cf-actions"><button class="cf-button" type="submit" data-order-submit>Отправить заказ</button><button class="cf-button cf-light" type="button" data-action="close">Отмена</button></div>
       </form>
+      <div data-order-success hidden>
+        <p class="cf-order-receipt" data-order-number role="status"></p>
+        <div class="cf-actions"><button class="cf-button" type="button" data-action="close" data-order-done>Готово</button><a class="cf-button cf-light" data-track-order href="#/orders">Статус заказа</a></div>
+      </div>
     </section>
   </div>
 </div>

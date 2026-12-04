@@ -5,8 +5,9 @@ import { get } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { initial } from '../js/config.js';
+import { escape, initial, rows } from '../js/config.js';
 import { createSite } from '../server/app.mjs';
+import { customerOrderEmail } from '../server/order-email.mjs';
 
 const user = 'test-admin';
 const password = 'test-password';
@@ -90,6 +91,57 @@ test('одновременные заказы получают разные но
   const listing = await fetch(`${base}/admin/api/orders`, { headers: { authorization } });
   assert.deepEqual(new Set((await listing.json()).map(order => order.number)), new Set(results));
   assert.equal((await readdir(directory)).length, results.length);
+});
+
+test('клиент узнаёт состав и статус по номеру, администратор обновляет статус', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const created = await fetch(`${base}/api/orders`, {
+    method: 'POST', headers, body: JSON.stringify({ ...sample, comment: 'Личные пожелания' }),
+  });
+  assert.equal(created.status, 201);
+  const receipt = await created.json();
+  assert.deepEqual(Object.keys(receipt), ['number']);
+  const { number } = receipt;
+  const publicUrl = `${base}/api/orders/${number}`;
+  const visible = await (await fetch(publicUrl)).json();
+  assert.deepEqual(Object.keys(visible).sort(), ['config', 'date', 'number', 'status']);
+  assert.deepEqual(visible.config, initial);
+  assert.equal(visible.status, 'received');
+  assert.equal((await fetch(`${base}/api/orders/0000000000000000000`)).status, 404);
+
+  const list = await (await fetch(`${base}/admin/api/orders`, { headers: { authorization } })).json();
+  const statusUrl = `${base}/admin/api/orders/${list[0].id}/status`;
+  const body = JSON.stringify({ status: 'in_progress' });
+  assert.equal((await fetch(statusUrl, { method: 'PUT', headers, body })).status, 401);
+  const authHeaders = { ...headers, authorization };
+  const foreign = { ...authHeaders, Origin: 'https://other.example.test' };
+  assert.equal((await fetch(statusUrl, { method: 'PUT', headers: foreign, body })).status, 403);
+  assert.equal((await fetch(statusUrl, { method: 'PUT', headers: authHeaders, body: '{"status":"unknown"}' })).status, 400);
+  const updated = await fetch(statusUrl, { method: 'PUT', headers: authHeaders, body });
+  assert.deepEqual(await updated.json(), { status: 'in_progress' });
+  assert.equal((await (await fetch(publicUrl)).json()).status, 'in_progress');
+  const saved = JSON.parse(await readFile(path.join(directory, `${list[0].id}.json`), 'utf8'));
+  assert.equal(saved.comment, 'Личные пожелания');
+  assert.equal(saved.status, 'in_progress');
+});
+
+test('клиентское письмо содержит номер, статус, состав и ссылку в обеих версиях', () => {
+  const number = '1796375320641453692';
+  const order = { ...sample, number, comment: 'Личные пожелания' };
+  const { subject, text, html } = customerOrderEmail(order, 'https://casefolk.example.test');
+  const url = `https://casefolk.example.test/casefolk/#/orders/${number}`;
+  assert.equal(subject, `Заказ №${number}`);
+  for (const body of [text, html]) {
+    assert.ok(body.includes(number));
+    assert.ok(body.includes(url));
+    assert.match(body, /Статус — Принят/);
+    assert.doesNotMatch(body, /Личные пожелания|client@example.test/);
+  }
+  for (const [label, value] of rows(initial)) {
+    assert.ok(text.includes(`${label} — ${value}`));
+    assert.ok(html.includes(`>${escape(label)}</th>`) && html.includes(`>${escape(value)}</td>`));
+  }
 });
 
 test('экспорт требует входа и сохраняет полные данные выбранных заказов', async t => {

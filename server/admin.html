@@ -51,6 +51,11 @@
           <p data-detail-status role="status"></p>
           <section class="cf-order-detail" data-detail hidden>
             <h2 data-order-title></h2>
+            <form class="cf-order-status-form" data-order-status-form>
+              <div class="cf-order-field"><label for="cf-admin-order-status">Статус заказа</label><select class="cf-select" id="cf-admin-order-status" name="status"></select></div>
+              <button class="cf-button cf-light" type="submit">Сохранить статус</button>
+              <p data-status-message role="status"></p>
+            </form>
             <dl class="cf-summary-list" data-order-contact></dl>
             <h3>Состав сборки</h3>
             <dl class="cf-summary-list" data-order-config></dl>

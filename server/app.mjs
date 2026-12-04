@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createOrder, listOrders, readOrder, readOrders, RequestError } from './orders.mjs';
+import { createOrder, listOrders, readOrder, readOrders, readPublicOrder, RequestError, updateOrderStatus } from './orders.mjs';
 import { filterOrders } from './order-filters.js';
 import { configuredSmtp, notifyNewOrder, readRecipients, saveRecipients } from './notifications.mjs';
 
@@ -105,7 +105,9 @@ export function createSite({
     if (!credentials) throw new RequestError(503, 'Вход в раздел заказов пока не настроен.');
     const exportList = pathname === '/admin/api/orders/export' && request.method === 'POST';
     const saveMail = pathname === '/admin/api/notifications' && request.method === 'PUT';
-    if (!exportList && !saveMail && !['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
+    const statusMatch = /^\/admin\/api\/orders\/([^/]+)\/status$/.exec(pathname);
+    const saveStatus = statusMatch && request.method === 'PUT';
+    if (!exportList && !saveMail && !saveStatus && !['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
     if (pathname === '/admin') return response.writeHead(308, { Location: `${base}/admin/` }).end();
     const authorization = /^Basic (\S+)$/i.exec(request.headers.authorization || '')?.[1] || '';
     if (!timingSafeEqual(credentials, digest(Buffer.from(authorization, 'base64')))) {
@@ -121,6 +123,11 @@ export function createSite({
     }
     if (pathname === '/admin/api/notifications') return json(response, 200, { recipients: await readRecipients(directory), configured: Boolean(smtp) });
     if (pathname === '/admin/api/orders') return json(response, 200, await listOrders(directory));
+    if (saveStatus) {
+      requireMatchingOrigin(request, origin);
+      const input = await readJson(request);
+      return json(response, 200, await updateOrderStatus(directory, statusMatch[1], input?.status));
+    }
     if (exportList) {
       requireMatchingOrigin(request, origin);
       const filters = validateFilters(await readJson(request));
@@ -157,12 +164,14 @@ export function createSite({
         if (!ordersEnabled) throw new RequestError(503, 'Приём заказов пока не настроен.');
         requireMatchingOrigin(request, origin);
         const order = await createOrder(directory, await readJson(request));
-        if (smtp) notifyNewOrder(directory, smtp, order, new URL('/casefolk/admin/', origin).href).catch(error => {
+        if (smtp) notifyNewOrder(directory, smtp, order, origin).catch(error => {
           console.error('Проблема с уведомлением о заказе:', order.number, error.message);
         });
-        return json(response, 201, order);
+        return json(response, 201, { number: order.number });
       }
       if (!['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
+      const orderNumber = /^\/api\/orders\/([^/]+)$/.exec(pathname)?.[1];
+      if (orderNumber) return json(response, 200, await readPublicOrder(directory, orderNumber));
       if (decoded === '/' || decoded === '/casefolk') return response.writeHead(308, { Location: `/casefolk/${url.search}` }).end();
       const resource = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
       const target = path.resolve(staticRoot, `.${resource}`);

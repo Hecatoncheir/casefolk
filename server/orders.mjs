@@ -1,8 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { link, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { cleanName } from '../js/build-files.js';
 import { availablePanelTypes, isConfiguration, sanitize } from '../js/config.js';
+import { orderStatus, orderStatuses } from '../js/order-status.js';
+import { validMailbox } from './email-address.mjs';
 
 const fileKey = /^\d{19}-\d{2}_\d{2}_\d{4}$/;
 const calendar = new Intl.DateTimeFormat('en-GB', {
@@ -35,7 +37,7 @@ function validateOrder(payload) {
   if (phone && (!/^[\d+().\s-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')))) {
     throw new RequestError(400, 'Проверьте номер телефона.');
   }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RequestError(400, 'Проверьте адрес электронной почты.');
+  if (email && !validMailbox(email)) throw new RequestError(400, 'Проверьте адрес электронной почты.');
   return { buildName: cleanName(payload.buildName), config: sanitize(payload.config), contact: { name, phone, email }, comment };
 }
 
@@ -50,12 +52,12 @@ export async function createOrder(directory, payload) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const number = `${date.getTime()}${randomInt(100000, 1000000)}`;
       const id = `${number}-${day}_${month}_${year}`;
-      const order = { id, number, date: `${year}-${month}-${day}`, createdAt: date.toISOString(), ...data };
+      const order = { id, number, date: `${year}-${month}-${day}`, createdAt: date.toISOString(), status: 'received', ...data };
       await writeFile(temporary, `${JSON.stringify(order, null, 2)}\n`, { mode: 0o600, flush: true });
       try {
         // Публикуем готовый файл одним действием без перезаписи существующего заказа.
         await link(temporary, path.join(directory, `${id}.json`));
-        return { number };
+        return order;
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
       }
@@ -76,14 +78,39 @@ export async function readOrder(directory, id) {
   }
 }
 
-export async function readOrders(directory) {
+async function orderKeys(directory) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  const keys = entries.filter(entry => entry.isFile() && entry.name.endsWith('.json'))
-    .map(entry => entry.name.slice(0, -5)).filter(key => fileKey.test(key)).sort().reverse();
-  return Promise.all(keys.map(key => readOrder(directory, key)));
+  return entries.filter(entry => entry.isFile() && entry.name.endsWith('.json'))
+    .map(entry => entry.name.slice(0, -5)).filter(key => fileKey.test(key));
+}
+
+export async function readOrders(directory) {
+  return Promise.all((await orderKeys(directory)).sort().reverse().map(key => readOrder(directory, key)));
+}
+
+export async function readPublicOrder(directory, number) {
+  if (!/^\d{19}$/.test(number)) throw new RequestError(404, 'Заказ не найден. Проверьте номер.');
+  const key = (await orderKeys(directory)).find(id => id.startsWith(`${number}-`));
+  if (!key) throw new RequestError(404, 'Заказ не найден. Проверьте номер.');
+  const order = await readOrder(directory, key);
+  return { number: order.number, date: order.date, config: sanitize(order.config), status: orderStatus(order) };
+}
+
+export async function updateOrderStatus(directory, id, status) {
+  if (typeof status !== 'string' || !Object.hasOwn(orderStatuses, status)) throw new RequestError(400, 'Выберите статус заказа.');
+  const order = await readOrder(directory, id);
+  const updated = { ...order, status };
+  const temporary = path.join(directory, `.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, `${JSON.stringify(updated, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
+    await rename(temporary, path.join(directory, `${id}.json`));
+  } finally {
+    await rm(temporary, { force: true });
+  }
+  return { status };
 }
 
 export async function listOrders(directory) {

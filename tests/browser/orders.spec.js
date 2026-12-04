@@ -28,6 +28,16 @@ test('заказ на мобильном экране открывается в 
     await form.getByLabel('Электронная почта').fill('client@example.test');
     await form.getByLabel('Комментарий').fill('Связаться вечером');
     await form.getByRole('button', { name: 'Отправить заказ' }).click();
+    await expect(page.getByRole('dialog', { name: 'Заказ принят' })).toBeVisible();
+    await expect(form.locator('[data-order-number]')).toHaveText(/^Заказ №\d+$/);
+    const trackingLink = await form.getByRole('link', { name: 'Статус заказа' }).getAttribute('href');
+    expect(trackingLink).toMatch(/^#\/orders\/\d+$/);
+    const number = trackingLink.split('/').at(-1);
+    await expect(form.getByLabel('Электронная почта')).toBeHidden();
+    const done = form.getByRole('button', { name: 'Готово' });
+    await expect(done).toBeFocused();
+    await done.click();
+    await expect(form).toBeHidden();
     await expect(page.locator('[data-summary-status]')).toHaveText(/Заказ №\d+ принят/);
     await expect(page.getByRole('button', { name: 'Заказать', exact: true })).toBeFocused();
 
@@ -64,6 +74,9 @@ test('заказ на мобильном экране открывается в 
     await page.getByRole('button', { name: /Заказ №/ }).click();
     await expect(page.locator('[data-order-contact]')).toContainText('Связаться вечером');
     await expect(page.locator('[data-order-config]')).toContainText('Сетчатая');
+    await page.getByLabel('Статус заказа', { exact: true }).selectOption('in_progress');
+    await page.getByRole('button', { name: 'Сохранить статус' }).click();
+    await expect(page.locator('[data-status-message]')).toHaveText('Статус сохранён.');
     const popupPromise = page.waitForEvent('popup');
     await page.getByRole('link', { name: /Открыть в конструкторе/ }).click();
     const constructor = await popupPromise;
@@ -77,6 +90,15 @@ test('заказ на мобильном экране открывается в 
     await expect(page.locator('[data-mail-status]')).toHaveText('Адреса сохранены.');
     await page.reload();
     await expect(recipients).toHaveValue('orders@example.test\nmanager@example.test');
+    await page.goto(`${base}#/orders`);
+    await page.getByLabel('Номер заказа').fill(number);
+    await page.getByRole('button', { name: 'Найти заказ' }).click();
+    await expect(page).toHaveURL(`${base}${trackingLink}`);
+    await expect(page.locator('[data-tracking-status]')).toContainText('В работе');
+    await expect(page.locator('[data-tracking-config]')).toContainText('Сетчатая');
+    await expect(page.locator('[data-tracking-result]')).not.toContainText('client@example.test');
+    await page.reload();
+    await expect(page.locator('[data-tracking-status]')).toContainText('В работе');
   } finally {
     await context.close();
     await new Promise(resolve => server.close(resolve));

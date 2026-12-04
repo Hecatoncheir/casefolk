@@ -188,6 +188,7 @@
 #casefolk-preview .cf-name-input:focus-visible{outline:3px solid #677b45;outline-offset:3px}
 
 #casefolk-preview .cf-order-form{display:grid;gap:12px}
+#casefolk-preview .cf-modal .cf-order-receipt{padding:10px 12px;border-radius:8px;background:var(--cf-accent);color:var(--cf-ink);font-size:15px;font-weight:800;overflow-wrap:anywhere;user-select:text}
 #casefolk-preview .cf-order-field{display:grid;gap:4px;font-size:13px;font-weight:700}
 #casefolk-preview .cf-order-field input,#casefolk-preview .cf-order-field textarea{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--cf-line);border-radius:8px;background:var(--cf-white);color:var(--cf-ink);font:inherit}
 #casefolk-preview .cf-order-field textarea{height:auto;min-height:80px}
@@ -217,6 +218,12 @@
 #casefolk-preview .cf-orders-list button:hover{border-color:var(--cf-muted)}
 #casefolk-preview .cf-orders-list small{display:block;color:var(--cf-muted);margin-top:5px}
 #casefolk-preview .cf-order-detail dd{white-space:pre-wrap}
+#casefolk-preview .cf-order-status-form,#casefolk-preview .cf-tracking-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:12px 0}
+#casefolk-preview .cf-order-status-form p{flex-basis:100%}
+#casefolk-preview [data-status-message]:empty{display:none}
+#casefolk-preview .cf-tracking-page{margin:auto;max-width:760px;min-height:55vh;padding-block:36px}
+#casefolk-preview .cf-tracking-form .cf-order-field{flex:1;min-width:170px}
+#casefolk-preview .cf-tracking-page [data-tracking-status]{margin:4px 0 16px;font-weight:700}
 #casefolk-preview .cf-order-calendar{position:relative}
 #casefolk-preview .cf-order-calendar summary{padding:9px 11px;border:1px solid var(--cf-line);border-radius:8px;background:var(--cf-white);font-weight:700;cursor:pointer}
 #casefolk-preview .cf-order-calendar summary:focus-visible{outline:3px solid #677b45;outline-offset:2px}

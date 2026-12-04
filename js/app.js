@@ -6,10 +6,12 @@ import { buildJSON, checkImportSize, cleanName, maxImportBytes, parseBuildJSON }
 import { readBuilds, readEditor, removeBuild, restoreBuild, saveBuild, writeEditor } from './build-library.js';
 import { renderBuildGallery } from './build-gallery.js';
 import { buildShareURL, readSharedBuild } from './share-links.js';
+import { bindOrderTracking } from './order-tracking.js';
 
 const root = document.getElementById('casefolk-preview');
 const find = selector => root.querySelector(selector);
 const all = selector => [...root.querySelectorAll(selector)];
+const showOrderTracking = bindOrderTracking(root);
 let state = readState('draft') || structuredClone(initial);
 let library = [];
 let libraryError = '';
@@ -26,6 +28,7 @@ const routes = {
   '#components': ['config', 'parts'],
   '#summary': ['config', 'summary'],
   '#builds': ['builds', 'case'],
+  '#/orders': ['orders', 'case'],
 };
 
 function setText(selector, text) {
@@ -158,9 +161,17 @@ function navigate(page, stage = state.stage, updateHistory = true) {
 }
 
 function applyRoute() {
-  if (openSharedBuild()) return;
+  if (openSharedBuild() || openTrackedOrder()) return;
   const target = routes[location.hash.split('?')[0]];
   if (target && (state.page !== target[0] || state.stage !== target[1])) navigate(target[0], target[1], false);
+}
+
+function openTrackedOrder() {
+  const match = /^#\/orders(?:\/(\d{1,19}))?$/.exec(location.hash.split('?')[0]);
+  if (!match) return false;
+  if (state.page !== 'orders' || find('[data-screen=orders]').hidden) navigate('orders', 'case', false);
+  showOrderTracking(match[1] || '');
+  return true;
 }
 
 function openSharedBuild() {
@@ -200,15 +211,20 @@ function setModalOpen(open) {
   document.body.style.overflow = open ? 'hidden' : '';
 }
 
-function openDialog(mode, title, description) {
+function setDialogContent(mode, title, description) {
   dialogMode = mode;
-  lastFocus = document.activeElement;
   find('[data-request-panel]').hidden = mode !== 'request';
   find('[data-json-import-panel]').hidden = mode !== 'import';
   find('[data-json-copy-panel]').hidden = mode !== 'copy';
   find('[data-order-panel]').hidden = mode !== 'order';
+  find('[data-order-success]').hidden = mode !== 'order-success';
   setText('#cf-modal-title', title);
   setText('[data-modal-description]', description);
+}
+
+function openDialog(mode, title, description, opener = document.activeElement) {
+  lastFocus = opener;
+  setDialogContent(mode, title, description);
   setModalOpen(true);
   motion(find('[data-modal]'), [{ opacity: 0 }, { opacity: 1 }], 180);
   reveal(find('.cf-modal'), 240, 8);
@@ -232,7 +248,7 @@ async function openOrder() {
     if (state.page !== 'config' || state.stage !== 'summary' || !find('[data-modal]').hidden) return;
     if (options.enabled) {
       setText('[data-order-error]', '');
-      openDialog('order', 'Заказать сборку', 'Укажите телефон или электронную почту. Свяжемся с вами, чтобы уточнить состав, стоимость и сроки.');
+      openDialog('order', 'Заказать сборку', 'Укажите телефон или электронную почту. Свяжемся с вами, чтобы уточнить состав, стоимость и сроки.', button);
       find('[data-order-panel] [name=name]').focus();
     } else if (options.origin && (options.origin !== location.origin || location.pathname !== '/casefolk/')) {
       const address = buildShareURL(state, editor.name, new URL('/casefolk/', options.origin));
@@ -268,7 +284,7 @@ async function submitOrder(event) {
       body: JSON.stringify({ config: state, buildName: editor.name, contact: { name, phone, email }, comment }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error);
+    if (!response.ok || !/^\d+$/.test(result.number ?? '')) throw new Error(result.error || 'Не удалось получить подтверждение заказа.');
     number = result.number;
   } catch (error) {
     setText('[data-order-error]', error instanceof TypeError || error instanceof SyntaxError ? 'Не удалось отправить заказ. Попробуйте ещё раз.' : error.message);
@@ -276,8 +292,12 @@ async function submitOrder(event) {
     button.disabled = false;
   }
   if (number) {
-    await closeRequest();
-    setText('[data-summary-status]', `Заказ №${number} принят. Свяжемся с вами для уточнения деталей.`);
+    form.reset();
+    setDialogContent('order-success', 'Заказ принят', 'Свяжемся с вами, чтобы уточнить состав, стоимость и сроки.');
+    setText('[data-order-number]', `Заказ №${number}`);
+    find('[data-track-order]').href = `#/orders/${number}`;
+    setText('[data-summary-status]', `Заказ №${number} принят.`);
+    find('[data-order-done]').focus();
   }
 }
 
@@ -571,6 +591,13 @@ find('[data-paste-json]').addEventListener('input', () => {
   setText('[data-paste-error]', '');
 });
 find('[data-order-panel]').addEventListener('submit', submitOrder);
+find('[data-track-order]').addEventListener('click', async event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const hash = event.currentTarget.hash;
+  await closeRequest();
+  location.hash = hash;
+});
 
 window.addEventListener('storage', event => {
   if (event.key !== 'casefolk:v1:builds' && event.key !== null) return;
@@ -614,9 +641,9 @@ window.addEventListener('popstate', applyRoute);
 window.addEventListener('hashchange', applyRoute);
 scene(find('[data-scene=hero]'), { ...initial, fans: 3 }, 'hero');
 refreshLibrary();
-if (!openSharedBuild()) {
+if (!openSharedBuild() && !openTrackedOrder()) {
   const route = routes[location.hash.split('?')[0]];
   if (route) [state.page, state.stage] = route;
   render();
-  reveal(find({ home: '.cf-hero', config: '.cf-config-head', builds: '.cf-builds-head' }[state.page]), 400);
+  reveal(find({ home: '.cf-hero', config: '.cf-config-head', builds: '.cf-builds-head', orders: '.cf-tracking-page' }[state.page]), 400);
 }

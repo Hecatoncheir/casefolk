@@ -1,5 +1,6 @@
 import { rows } from '../js/config.js';
 import { buildShareURL } from '../js/share-links.js';
+import { orderStatus, orderStatuses } from '../js/order-status.js';
 import { bindOrderCalendar } from './order-calendar.js';
 import { filterOrders } from './order-filters.js';
 import { bindNotifications } from './admin-notifications.js';
@@ -12,6 +13,9 @@ const exportButton = find('[data-export-orders]');
 const exportStatus = find('[data-export-status]');
 const detail = find('[data-detail]');
 const detailStatus = find('[data-detail-status]');
+const statusForm = find('[data-order-status-form]');
+const statusSelect = statusForm.elements.status;
+statusSelect.replaceChildren(...Object.entries(orderStatuses).map(([value, name]) => new Option(name, value)));
 let orders = [];
 let detailRequest = 0;
 
@@ -93,6 +97,11 @@ async function openOrder(id) {
     const order = await getOrders(`/${encodeURIComponent(id)}`);
     if (request !== detailRequest) return;
     find('[data-order-title]').textContent = `Заказ №${order.number}`;
+    statusForm.dataset.id = order.id;
+    statusSelect.value = orderStatus(order);
+    statusSelect.disabled = false;
+    statusForm.querySelector('button').disabled = false;
+    find('[data-status-message]').textContent = '';
     showRows(find('[data-order-contact]'), [
       ['Имя', order.contact.name], ['Телефон', order.contact.phone], ['Электронная почта', order.contact.email],
       ['Комментарий', order.comment], ['Название сборки', order.buildName],
@@ -105,6 +114,31 @@ async function openOrder(id) {
     if (request === detailRequest) detailStatus.textContent = error.message || 'Не удалось открыть заказ.';
   }
 }
+
+statusForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const request = detailRequest;
+  const button = statusForm.querySelector('button');
+  const message = find('[data-status-message]');
+  if (button.disabled) return;
+  button.disabled = true;
+  statusSelect.disabled = true;
+  message.textContent = '';
+  try {
+    const response = await fetch(`./api/orders/${encodeURIComponent(statusForm.dataset.id)}/status`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: statusSelect.value }),
+    });
+    if (!response.ok) throw new Error();
+    if (request === detailRequest) message.textContent = 'Статус сохранён.';
+  } catch {
+    if (request === detailRequest) message.textContent = 'Не удалось сохранить статус. Попробуйте ещё раз.';
+  } finally {
+    if (request === detailRequest) {
+      button.disabled = false;
+      statusSelect.disabled = false;
+    }
+  }
+});
 
 filters.addEventListener('submit', event => event.preventDefault());
 filters.addEventListener('input', renderList);

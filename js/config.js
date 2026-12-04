@@ -51,7 +51,7 @@ export function normalize(state) {
 }
 
 export const choices = {
-  page: ['home', 'config', 'builds'], stage: ['case', 'parts', 'summary'], material: ['PETG', 'PETG-CF'],
+  page: ['home', 'config', 'builds', 'orders'], stage: ['case', 'parts', 'summary'], material: ['PETG', 'PETG-CF'],
   frame: palette.map(item => item.id), panel: palette.map(item => item.id),
   size: ['standard', 'expanded'], panelType: ['mesh', 'clear'],
   fanSize: ['120', '140'], view: ['outside', 'inside'],

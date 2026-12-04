@@ -3,11 +3,11 @@ import { once } from 'node:events';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { connect } from 'node:tls';
+import { validMailbox } from './email-address.mjs';
+import { customerOrderEmail } from './order-email.mjs';
 import { RequestError } from './orders.mjs';
 
 const settingsFile = 'notification-recipients.json';
-const mailbox = /^[a-z\d.!#$%&'*+/=?^_`{|}~-]+@[a-z\d](?:[a-z\d.-]*[a-z\d])?\.[a-z]{2,63}$/i;
-const validMailbox = value => typeof value === 'string' && value.length <= 254 && mailbox.test(value);
 const base64 = value => Buffer.from(value).toString('base64');
 
 export function configuredSmtp(options) {
@@ -68,18 +68,25 @@ async function readReply(lines) {
   }
 }
 
-function smtpMessage(from, number, adminUrl) {
-  const subject = base64(`Новый заказ №${number}`);
-  const body = base64(`Поступил заказ №${number}.\n\nОткройте раздел заказов в Casefolk.\n${adminUrl}`).match(/.{1,76}/g).join('\r\n');
+function encodedPart(type, content) {
+  const encoded = (base64(content.replace(/\r\n|\r|\n/g, '\r\n')).match(/.{1,76}/g) || []).join('\r\n');
+  return [`Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', encoded].join('\r\n');
+}
+
+function smtpMessage(from, to, { subject, text, html }) {
+  const plain = encodedPart('text/plain', text);
+  const boundary = html ? `casefolk-${randomUUID()}` : '';
+  const body = html ? [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`, '',
+    `--${boundary}`, plain, `--${boundary}`, encodedPart('text/html', html), `--${boundary}--`,
+  ].join('\r\n') : plain;
   return [
-    `From: <${from}>`, 'To: undisclosed-recipients:;', `Subject: Casefolk =?UTF-8?B?${subject}?=`,
-    `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64', '', body, '.',
+    `From: <${from}>`, `To: ${to}`, `Subject: Casefolk =?UTF-8?B?${base64(subject)}?=`,
+    `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0', body, '.',
   ].join('\r\n');
 }
 
-export async function notifyNewOrder(directory, smtp, order, adminUrl) {
-  const recipients = await readRecipients(directory);
+async function sendMail(smtp, recipients, message) {
   if (!recipients.length) return;
   const connection = connect({ host: smtp.host, port: smtp.port, servername: smtp.host, ca: smtp.ca });
   const timer = setTimeout(() => connection.destroy(new Error('Истекло время ожидания SMTP.')), 12000);
@@ -117,11 +124,29 @@ export async function notifyNewOrder(directory, smtp, order, adminUrl) {
     }
     if (!accepted) throw new Error('SMTP отклонил всех получателей.');
     await command('DATA', 354);
-    await command(smtpMessage(smtp.from, order.number, adminUrl), 250);
+    await command(message, 250);
     await command('QUIT', 221);
     if (accepted !== recipients.length) throw new Error('SMTP отклонил часть получателей.');
   } finally {
     clearTimeout(timer);
     connection.destroy();
   }
+}
+
+export async function notifyNewOrder(directory, smtp, order, origin) {
+  const adminUrl = new URL('/casefolk/admin/', origin).href;
+  const deliveries = [readRecipients(directory).then(recipients => sendMail(smtp, recipients, smtpMessage(
+    smtp.from, 'undisclosed-recipients:;', {
+      subject: `Новый заказ №${order.number}`,
+      text: `Поступил заказ №${order.number}.\n\nОткройте раздел заказов в Casefolk.\n${adminUrl}`,
+    },
+  )))];
+  if (order.contact.email) {
+    deliveries.push(sendMail(smtp, [order.contact.email], smtpMessage(
+      smtp.from, `<${order.contact.email}>`, customerOrderEmail(order, origin),
+    )));
+  }
+  const results = await Promise.allSettled(deliveries);
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length) throw new Error(failures.map(result => result.reason.message).join(' '));
 }
