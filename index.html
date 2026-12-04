@@ -22,7 +22,7 @@
       <button class="cf-nav" data-go="config">Конструктор</button>
       <button class="cf-nav" data-go="builds">Мои сборки<span class="cf-save-chip" hidden>0</span></button>
     </nav>
-    <button class="cf-button cf-light" data-action="discuss">Состав сборки ↗</button>
+    <button class="cf-button cf-light" data-action="discuss">Состав сборки <span class="cf-arrow cf-arrow-up-right" aria-hidden="true"></span></button>
     <a class="cf-button cf-light cf-order-status-link" href="#/orders" data-go="orders">Статус заказа</a>
   </header>
   <noscript><p class="cf-no-script">Для работы конструктора включите JavaScript. <a href="./brand.html">Логотип и иконки SVG</a> доступны без него.</p></noscript>
@@ -33,7 +33,7 @@
           <div class="cf-eyebrow">Мастерская персональных компьютеров</div>
           <h1>Ваш характер.<br>Наша <span>сборка.</span></h1>
           <p class="cf-hero-copy">Подберём комплектующие, соберём и проверим. А если хочется своего — напечатаем корпус в ваших цветах.</p>
-          <div class="cf-actions"><button class="cf-button" data-go="config">Собрать свой корпус <span aria-hidden="true">↗</span></button><button class="cf-button cf-light" data-action="computer">Подобрать компьютер</button></div>
+          <div class="cf-actions"><button class="cf-button" data-go="config">Собрать свой корпус <span class="cf-arrow" aria-hidden="true"></span></button><button class="cf-button cf-light" data-action="computer">Подобрать компьютер</button></div>
           <div class="cf-note">От выбора деталей до первого включения — вместе.</div>
         </div>
         <div class="cf-hero-scene">
@@ -51,16 +51,22 @@
         <section class="cf-start">
           <div class="cf-section-top"><h2>С чего начнём?</h2><p>Нужен компьютер целиком или только новый дом для ваших комплектующих?</p></div>
           <div class="cf-choice-grid">
-            <button class="cf-start-choice" data-action="computer"><span><span class="cf-eyebrow">От идеи до включения</span><h3>Компьютер целиком</h3><p>Подберём детали и корпус под работу, игры и всё остальное.</p></span><span class="cf-round-arrow" aria-hidden="true">↗</span></button>
-            <button class="cf-start-choice" data-go="config"><span><span class="cf-eyebrow">Ваши детали — наш корпус</span><h3>Корпус под заказ</h3><p>Настройте MODCASE HYPER: материал, цвет, панели и охлаждение.</p></span><span class="cf-round-arrow" aria-hidden="true">↗</span></button>
+            <button class="cf-start-choice" data-action="computer">
+              <span><span class="cf-eyebrow">От идеи до включения</span><h3>Компьютер целиком</h3><p>Подберём детали и корпус под работу, игры и всё остальное.</p></span>
+              <span class="cf-round-arrow" aria-hidden="true"><span class="cf-arrow" aria-hidden="true"></span></span>
+            </button>
+            <button class="cf-start-choice" data-go="config">
+              <span><span class="cf-eyebrow">Ваши детали — наш корпус</span><h3>Корпус под заказ</h3><p>Настройте MODCASE HYPER: материал, цвет, панели и охлаждение.</p></span>
+              <span class="cf-round-arrow" aria-hidden="true"><span class="cf-arrow" aria-hidden="true"></span></span>
+            </button>
           </div>
         </section>
         <section class="cf-process" id="cf-process"><div><h2>От конструктора<br>до вашей двери.</h2><p>Всё оформляется на сайте — без звонков и переписки. Предоплата — 50%, остальное — при получении.</p></div><ol><li><span>01</span> Настраиваете сборку в конструкторе</li><li><span>02</span> Оформляете заказ и вносите 50%</li><li><span>03</span> Мы собираем, проверяем и доставляем</li></ol></section>
       </div>
     </div>
     <div data-screen="config" hidden>
-      <section class="cf-config-head cf-wrap"><button class="cf-breadcrumb" data-go="home">← В мастерскую</button><h1>Соберём ваш корпус.</h1><p>Выберите материал, цвета и охлаждение. Остальное поможем продумать.</p></section>
-      <div class="cf-editor-tools cf-wrap"><label class="cf-build-name">Название сборки<input class="cf-name-input" data-build-name maxlength="80" placeholder="Например, рабочий компьютер"></label><div class="cf-editor-actions"><button class="cf-button cf-light" data-action="import">Импорт JSON ↑</button><button class="cf-button cf-light" data-action="share">Поделиться ссылкой</button><button class="cf-button cf-light" data-action="copy">Скопировать JSON</button><button class="cf-button cf-light" data-action="save-copy" hidden>Сохранить копию</button></div><p class="cf-import-status" data-import-status role="status"></p><p class="cf-import-status" data-editor-copy-status role="status"></p></div>
+      <section class="cf-config-head cf-wrap"><button class="cf-breadcrumb" data-go="home"><span class="cf-arrow cf-arrow-left" aria-hidden="true"></span> В мастерскую</button><h1>Соберём ваш корпус.</h1><p>Выберите материал, цвета и охлаждение. Остальное поможем продумать.</p></section>
+      <div class="cf-editor-tools cf-wrap"><label class="cf-build-name">Название сборки<input class="cf-name-input" data-build-name maxlength="80" placeholder="Например, рабочий компьютер"></label><div class="cf-editor-actions"><button class="cf-button cf-light" data-action="import">Импорт JSON <span class="cf-arrow cf-arrow-up" aria-hidden="true"></span></button><button class="cf-button cf-light" data-action="share">Поделиться ссылкой</button><button class="cf-button cf-light" data-action="copy">Скопировать JSON</button><button class="cf-button cf-light" data-action="save-copy" hidden>Сохранить копию</button></div><p class="cf-import-status" data-import-status role="status"></p><p class="cf-import-status" data-editor-copy-status role="status"></p></div>
       <div class="cf-wrap">
         <div class="cf-steps" role="tablist" aria-label="Этапы настройки">
           <button class="cf-step" role="tab" id="cf-tab-case" aria-controls="cf-stage-case" aria-selected="true" data-stage="case"><span class="cf-step-num">01</span>Корпус</button>
@@ -83,7 +89,7 @@
               <fieldset class="cf-option"><legend><span>02</span>Цвета вашей сборки</legend><div class="cf-option-body"><div class="cf-color-label"><span>Рама</span><output data-color-name="frame">Шалфей</output></div><div class="cf-swatches" data-swatches="frame" role="group" aria-label="Цвет рамы"></div><div class="cf-color-label"><span>Панели</span><output data-color-name="panel">Сливочный</output></div><div class="cf-swatches" data-swatches="panel" role="group" aria-label="Цвет панелей"></div><p class="cf-hint" data-palette-hint>Оттенок уточним по образцу филамента перед печатью.</p></div></fieldset>
               <fieldset class="cf-option"><legend><span>03</span><strong data-size-label>Размер корпуса</strong></legend><div class="cf-option-body"><div class="cf-size-buttons"><button class="cf-size" data-size="standard" aria-pressed="true"><b>Стандарт</b><small>353 × 338 × 202 мм</small></button><button class="cf-size" data-size="expanded" aria-pressed="false"><b>Удлинённый</b><small>+80 мм к длине</small></button></div><label class="cf-form-row" data-panel-type hidden><span>Боковая панель</span><select class="cf-select" data-setting="panelType"><option value="mesh">Сетчатая</option><option value="clear">Прозрачная</option></select></label></div></fieldset>
               <fieldset class="cf-option"><legend><span>04</span>Охлаждение</legend><div class="cf-option-body"><div class="cf-form-row"><label for="cf-fan-size">Размер вентиляторов</label><select id="cf-fan-size" class="cf-select" data-setting="fanSize"><option value="120">120 мм</option><option value="140">140 мм</option></select></div><div class="cf-form-row"><span>Количество</span><div class="cf-counter"><button data-fan-delta="-1" aria-label="Убрать вентилятор">−</button><output data-fan-count aria-live="polite">3</output><button data-fan-delta="1" aria-label="Добавить вентилятор">+</button></div></div><p class="cf-hint">Схему установки согласуем с учётом видеокарты, блока питания и радиатора.</p></div></fieldset>
-              <div class="cf-next-row"><button class="cf-button cf-light" data-action="save">Сохранить вариант</button><button class="cf-button" data-stage="parts">К комплектующим →</button></div><div class="cf-status" role="status" data-save-status></div>
+              <div class="cf-next-row"><button class="cf-button cf-light" data-action="save">Сохранить вариант</button><button class="cf-button" data-stage="parts">К комплектующим <span class="cf-arrow" aria-hidden="true"></span></button></div><div class="cf-status" role="status" data-save-status></div>
             </section>
             <section id="cf-stage-parts" role="tabpanel" aria-labelledby="cf-tab-parts" hidden>
               <h2 class="cf-summary-title">Что будет внутри?</h2><p class="cf-component-intro">Укажите пожелания. Точные модели подберём с учётом бюджета, наличия и совместимости.</p>
@@ -93,18 +99,18 @@
               <label class="cf-component-field">Материнская плата<select class="cf-select" data-part="motherboard"><option>Подобрать под процессор</option><option>ATX</option><option>microATX</option><option>Mini-ITX</option><option>У меня уже есть плата</option></select></label>
               <label class="cf-component-field">Видеокарта<select class="cf-select" data-part="gpu"><option>Подобрать под задачи и бюджет</option><option>Используем мою видеокарту</option><option>Без отдельной видеокарты</option></select></label>
               <label class="cf-component-field">Накопитель<select class="cf-select" data-part="storage"><option>SSD 1 ТБ</option><option>SSD 2 ТБ</option><option>Используем мои накопители</option><option>Помогите подобрать</option></select></label>
-              <div class="cf-next-row"><button class="cf-button cf-light" data-stage="case">← К корпусу</button><button class="cf-button" data-stage="summary">Посмотреть состав →</button></div>
+              <div class="cf-next-row"><button class="cf-button cf-light" data-stage="case"><span class="cf-arrow cf-arrow-left" aria-hidden="true"></span> К корпусу</button><button class="cf-button" data-stage="summary">Посмотреть состав <span class="cf-arrow" aria-hidden="true"></span></button></div>
             </section>
             <section id="cf-stage-summary" role="tabpanel" aria-labelledby="cf-tab-summary" hidden>
               <h2 class="cf-summary-title">Уже похоже на ваше.</h2><dl class="cf-summary-list" data-summary></dl><div class="cf-cost"><strong>Рассчитаем после проверки состава</strong><p>Уточним наличие филамента и деталей, стоимость работы и сроки. Сначала согласование — затем изготовление.</p></div>
-              <div class="cf-next-row"><button class="cf-button cf-light" data-action="save">Сохранить</button><button class="cf-button cf-light" data-action="discuss">Посмотреть состав ↗</button><button class="cf-button" data-action="order">Заказать</button></div><div class="cf-status" role="status" data-summary-status></div>
+              <div class="cf-next-row"><button class="cf-button cf-light" data-action="save">Сохранить</button><button class="cf-button cf-light" data-action="discuss">Посмотреть состав <span class="cf-arrow cf-arrow-up-right" aria-hidden="true"></span></button><button class="cf-button" data-action="order">Заказать</button></div><div class="cf-status" role="status" data-summary-status></div>
             </section>
           </div>
         </div>
       </div>
     </div>
     <section data-screen="builds" class="cf-builds-page cf-wrap" hidden>
-      <div class="cf-builds-head"><div><div class="cf-eyebrow">Ваши идеи, сохранённые в деталях</div><h1>Мои сборки</h1><p>Сборки хранятся в этом браузере. Откройте любую в конструкторе, скопируйте или скачайте JSON, чтобы поделиться ею или перенести на другое устройство.</p></div><div class="cf-builds-actions"><button class="cf-button" data-action="new-build">Новая сборка ↗</button><button class="cf-button cf-light" data-action="import">Импорт JSON ↑</button></div></div>
+      <div class="cf-builds-head"><div><div class="cf-eyebrow">Ваши идеи, сохранённые в деталях</div><h1>Мои сборки</h1><p>Сборки хранятся в этом браузере. Откройте любую в конструкторе, скопируйте или скачайте JSON, чтобы поделиться ею или перенести на другое устройство.</p></div><div class="cf-builds-actions"><button class="cf-button" data-action="new-build">Новая сборка <span class="cf-arrow" aria-hidden="true"></span></button><button class="cf-button cf-light" data-action="import">Импорт JSON <span class="cf-arrow cf-arrow-up" aria-hidden="true"></span></button></div></div>
       <div class="cf-library-notice"><p data-builds-status role="status"></p><button class="cf-text-button" data-action="undo-delete" hidden>Отменить удаление</button></div>
       <div class="cf-builds-empty" data-builds-empty><img src="./assets/svg/mascot-case.svg" width="144" height="120" alt=""><h2>Здесь будут ваши сборки.</h2><p>Настройте первый вариант в конструкторе и сохраните его. Или начните с импорта JSON.</p></div>
       <div class="cf-builds-grid" data-builds-grid></div>
@@ -125,7 +131,7 @@
     </section>
   </main>
   <input type="file" data-import-file accept=".json,application/json" aria-label="Импортировать сборку из JSON" hidden>
-  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG ↗</a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
+  <footer class="cf-footer"><span>Casefolk — компьютеры с характером.</span><a class="cf-asset-link" href="./brand.html">Логотип и иконки SVG <span class="cf-arrow" aria-hidden="true"></span></a><span>Корпус MODCASE HYPER · печать и сборка Casefolk</span></footer>
   <div class="cf-prototype-note">Демонстрационный проект · стилизованный предпросмотр · совместимость не подтверждена</div>
   <div class="cf-modal-layer" data-modal hidden>
     <section class="cf-modal" role="dialog" aria-modal="true" aria-labelledby="cf-modal-title" aria-describedby="cf-modal-description">

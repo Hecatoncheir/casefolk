@@ -7,11 +7,11 @@ const upload = (page, value) => page.locator('[data-import-file]').setInputFiles
 test('несколько сборок показывают превью, открываются и сохраняют изменения и копии', async ({ page }) => {
   await page.goto('./#builds');
   await expect(page.getByText('Здесь будут ваши сборки.')).toBeVisible();
-  await page.getByRole('button', { name: 'Новая сборка ↗' }).click();
+  await page.getByRole('button', { name: 'Новая сборка' }).click();
   await page.locator('[data-build-name]').fill('Первый ПК');
   await page.getByRole('button', { name: 'Сохранить вариант', exact: true }).click();
   await page.getByRole('button', { name: 'Мои сборки', exact: false }).click();
-  await page.getByRole('button', { name: 'Новая сборка ↗' }).click();
+  await page.getByRole('button', { name: 'Новая сборка' }).click();
   await page.locator('[data-build-name]').fill('Второй ПК');
   await page.locator('[data-color-group=frame][data-color=blue]').click();
   await page.getByRole('button', { name: 'Сохранить вариант', exact: true }).click();

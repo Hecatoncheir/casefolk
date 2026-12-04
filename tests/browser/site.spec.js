@@ -45,9 +45,9 @@ test('материал, цвет и габариты отражаются в и�
   await expect(page.locator('[data-swatches=frame] button')).toHaveCount(2);
   await page.locator('[data-size=expanded]').click();
   await expect(page.locator('[data-dimensions]')).toHaveText('433 × 338 × 202 мм');
-  await page.getByRole('button', { name: 'К комплектующим →' }).click();
+  await page.getByRole('button', { name: 'К комплектующим' }).click();
   await page.locator('[data-part=ram]').selectOption('64 ГБ');
-  await page.getByRole('button', { name: 'Посмотреть состав →' }).click();
+  await page.getByRole('button', { name: 'Посмотреть состав' }).click();
   await expect(page.locator('[data-summary]')).toContainText('64 ГБ');
   await expect(page.locator('[data-summary]')).toContainText('PETG-CF');
 });
@@ -69,7 +69,7 @@ test('сохранённый вариант переживает перезаг�
 
 test('состав можно скачать в JSON, окно закрывается клавишей Escape', async ({ page }) => {
   await page.goto('./#summary');
-  await page.getByRole('button', { name: 'Посмотреть состав ↗', exact: true }).click();
+  await page.getByRole('button', { name: 'Посмотреть состав', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('[data-request]')).toHaveValue(/MODCASE HYPER/);
   const downloadPromise = page.waitForEvent('download');
@@ -78,7 +78,7 @@ test('состав можно скачать в JSON, окно закрывае�
   expect(download.suggestedFilename()).toBe('casefolk-build.json');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Посмотреть состав ↗', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Посмотреть состав', exact: true })).toBeFocused();
 });
 
 test('страницы помещаются на мобильном экране, при увеличении и без горизонтальной прокрутки', async ({ page }) => {
@@ -115,7 +115,7 @@ test('при уменьшении движения переходы и смен�
   await page.locator('[data-color-group=frame][data-color=blue]').click();
   await expect(page.locator('[data-color-name=frame]')).toHaveText('Серо-голубой');
   expect(await page.evaluate(() => document.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
-  await page.getByRole('button', { name: 'Состав сборки ↗', exact: true }).click();
+  await page.getByRole('button', { name: 'Состав сборки', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -130,8 +130,8 @@ test('персонаж меняется вместе с этапом конст�
     await expect.poll(() => visible.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
     await settle(page);
     await page.locator('.cf-help').screenshot({ path: `.artifacts/mascot-${stage}.png` });
-    if (stage === 'case') await page.getByRole('button', { name: 'К комплектующим →' }).click();
-    if (stage === 'parts') await page.getByRole('button', { name: 'Посмотреть состав →' }).click();
+    if (stage === 'case') await page.getByRole('button', { name: 'К комплектующим' }).click();
+    if (stage === 'parts') await page.getByRole('button', { name: 'Посмотреть состав' }).click();
   }
   await page.getByRole('tab', { name: 'Корпус', exact: false }).click();
   await expect(visible).toHaveAttribute('data-mascot-stage', 'case');

@@ -17,7 +17,7 @@ test('ссылка текущего варианта открывает конс
   await page.locator('[data-build-name]').fill('ПК для Алёны 🖥️');
   await page.locator('[data-color-group=frame][data-color=blue]').click();
   await page.locator('[data-size=expanded]').click();
-  await page.getByRole('button', { name: 'К комплектующим →', exact: true }).click();
+  await page.getByRole('button', { name: 'К комплектующим', exact: true }).click();
   await page.locator('[data-part=ram]').selectOption('64 ГБ');
   await page.getByRole('button', { name: 'Поделиться ссылкой', exact: true }).click();
   await expect(page.locator('[data-editor-copy-status]')).toContainText('Ссылка скопирована');

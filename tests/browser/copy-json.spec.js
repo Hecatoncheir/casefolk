@@ -18,7 +18,7 @@ test('копирование передаёт текущий вариант и �
   await page.getByRole('button', { name: 'Сохранить копию', exact: true }).click();
   await page.locator('[data-build-name]').fill('Несохранённые изменения');
   await page.locator('[data-color-group=frame][data-color=terracotta]').click();
-  await page.getByRole('button', { name: 'К комплектующим →', exact: true }).click();
+  await page.getByRole('button', { name: 'К комплектующим', exact: true }).click();
   await page.locator('[data-part=ram]').selectOption('64 ГБ');
   await page.getByRole('button', { name: 'Скопировать JSON', exact: true }).click();
   await expect(page.locator('[data-editor-copy-status]')).toContainText('JSON скопирован');
@@ -43,7 +43,7 @@ test('копирование передаёт текущий вариант и �
   await page.setViewportSize({ width: 320, height: 850 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '.artifacts/copy-json-gallery-mobile.png', fullPage: true });
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   await page.locator('[data-paste-json]').fill(await page.evaluate(() => window.copiedJSON[0]));
   await page.getByRole('button', { name: 'Загрузить в конструктор' }).click();
   await expect(page.locator('[data-build-name]')).toHaveValue('Несохранённые изменения');
@@ -80,7 +80,7 @@ for (const unavailable of [false, true]) {
     expect(parseBuildJSON(await field.inputValue()).name).toBe('Для друга');
     await page.getByRole('button', { name: 'Вернуться', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+    await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'JSON для копирования', exact: true })).toBeHidden();
     await expect(page.locator('[data-paste-json]')).toBeVisible();
   });

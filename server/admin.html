@@ -12,7 +12,7 @@
   <main id="casefolk-preview" class="cf-orders-page cf-wrap">
     <header class="cf-orders-head">
       <h1>Заказы</h1>
-      <a class="cf-button cf-light" href="../#constructor">Конструктор ↗</a>
+      <a class="cf-button cf-light" href="../#constructor">Конструктор <span class="cf-arrow" aria-hidden="true"></span></a>
     </header>
     <nav class="cf-orders-tabs" aria-label="Разделы заказов">
       <a href="#orders" data-orders-tab aria-current="page">Заказы</a>
@@ -25,9 +25,9 @@
           <summary>Период · Все даты</summary>
           <div class="cf-date-picker">
             <div class="cf-date-month">
-              <button type="button" data-month-step="-1" aria-label="Предыдущий месяц">‹</button>
+              <button type="button" data-month-step="-1" aria-label="Предыдущий месяц"><span class="cf-arrow cf-arrow-left" aria-hidden="true"></span></button>
               <strong data-month-label aria-live="polite"></strong>
-              <button type="button" data-month-step="1" aria-label="Следующий месяц">›</button>
+              <button type="button" data-month-step="1" aria-label="Следующий месяц"><span class="cf-arrow" aria-hidden="true"></span></button>
             </div>
             <div class="cf-date-grid cf-date-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
             <div class="cf-date-grid" data-calendar-days role="group" aria-label="Дни месяца"></div>
@@ -60,7 +60,7 @@
             <h3>Состав сборки</h3>
             <dl class="cf-summary-list" data-order-config></dl>
             <div class="cf-order-detail-actions">
-              <a class="cf-button" data-open-constructor target="_blank" rel="noopener">Открыть в конструкторе ↗</a>
+              <a class="cf-button" data-open-constructor target="_blank" rel="noopener">Открыть в конструкторе <span class="cf-arrow cf-arrow-up-right" aria-hidden="true"></span></a>
               <button class="cf-button cf-light cf-order-delete" data-delete-order type="button">Удалить заказ</button>
             </div>
           </section>

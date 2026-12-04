@@ -25,6 +25,12 @@
 #casefolk-preview .cf-button.cf-white{background:var(--cf-paper);color:var(--cf-ink);border-color:var(--cf-paper)}
 #casefolk-preview .cf-button:hover{filter:brightness(1.15)}
 #casefolk-preview .cf-button:disabled{opacity:.45;cursor:default}
+#casefolk-preview .cf-arrow{--cf-arrow-shape:url('./assets/svg/icon-arrow.svg') center/contain no-repeat;display:inline-block;width:1.2em;height:1.2em;flex:none;vertical-align:-.2em;background-color:currentColor;-webkit-mask:var(--cf-arrow-shape);mask:var(--cf-arrow-shape)}
+#casefolk-preview .cf-arrow-left{transform:rotate(180deg)}
+#casefolk-preview .cf-arrow-up{transform:rotate(-90deg)}
+#casefolk-preview .cf-arrow-down{transform:rotate(90deg)}
+#casefolk-preview .cf-arrow-up-right{transform:rotate(-45deg)}
+@media(forced-colors:active){#casefolk-preview .cf-arrow{forced-color-adjust:none;background-color:LinkText}}
 #casefolk-preview .cf-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase;line-height:1.7}
 #casefolk-preview .cf-hero{display:grid;grid-template-columns:1fr 1.02fr;gap:8px;align-items:center;padding-block:54px 35px}
 #casefolk-preview .cf-hero h1{font-size:clamp(38px,5.4vw,64px);letter-spacing:-3px;line-height:1.04;font-weight:800;margin-top:19px;max-width:510px}
@@ -56,7 +62,8 @@
 #casefolk-preview .cf-start-choice:hover{border-color:var(--cf-ink)}
 #casefolk-preview .cf-start-choice h3{font-size:19px;font-weight:800;letter-spacing:-.5px;margin-top:6px}
 #casefolk-preview .cf-start-choice p{font-size:11px;color:var(--cf-muted);margin-top:6px;max-width:230px}
-#casefolk-preview .cf-round-arrow{width:37px;height:37px;background:var(--cf-accent);border-radius:50%;display:grid;place-items:center;font-size:20px}
+#casefolk-preview .cf-round-arrow{width:37px;height:37px;background:var(--cf-accent);color:var(--cf-ink);border-radius:50%;display:grid;place-items:center}
+#casefolk-preview .cf-round-arrow .cf-arrow{width:20px;height:20px}
 #casefolk-preview .cf-process{background:var(--cf-ink);color:var(--cf-paper);border-radius:23px;display:grid;grid-template-columns:1.1fr 1fr;gap:26px;padding:30px;margin-bottom:34px;align-items:center}
 #casefolk-preview .cf-process h2{font-size:26px;max-width:300px}
 #casefolk-preview .cf-process p{font-size:11px;color:#c5c9ba;margin-top:12px;max-width:300px}
@@ -251,7 +258,7 @@
 #casefolk-preview .cf-date-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #casefolk-preview .cf-date-month strong{text-transform:capitalize}
 #casefolk-preview .cf-date-month button,#casefolk-preview .cf-date-grid button{min-height:34px;border:0;border-radius:6px;background:transparent}
-#casefolk-preview .cf-date-month button{width:38px;font-size:20px}
+#casefolk-preview .cf-date-month button{display:grid;place-items:center;width:38px;font-size:16px}
 #casefolk-preview .cf-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
 #casefolk-preview .cf-date-weekdays{color:var(--cf-muted);font-size:11px}
 #casefolk-preview .cf-date-month button:hover,#casefolk-preview .cf-date-grid button:hover,#casefolk-preview .cf-date-grid [aria-pressed=true]{background:var(--cf-accent)}

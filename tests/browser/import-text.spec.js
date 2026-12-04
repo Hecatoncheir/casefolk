@@ -6,7 +6,7 @@ const text = name => JSON.stringify(config(name), null, 2);
 
 test('ручная вставка JSON и выбор файла доступны в одном окне импорта', async ({ page }) => {
   await page.goto('./#builds');
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Импорт сборки' })).toBeVisible();
   await page.locator('[data-paste-json]').fill(text('Из текста'));
   await page.screenshot({ path: '.artifacts/import-json-dialog.png', fullPage: true });
@@ -15,7 +15,7 @@ test('ручная вставка JSON и выбор файла доступны
   await expect(page).toHaveURL(/#constructor$/);
   await expect(page.locator('[data-build-name]')).toHaveValue('Из текста');
   await expect(page.locator('[data-part=ram]')).toHaveValue('64 ГБ');
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   const selection = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Выбрать JSON-файл' }).click();
   await (await selection).setFiles({ name: 'file.json', mimeType: 'application/json', buffer: Buffer.from(text('Из файла')) });
@@ -31,7 +31,7 @@ test('буфер читается только по кнопке, затем JSO
     } });
   }, text('Из буфера'));
   await page.goto('./#constructor');
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   expect(await page.evaluate(() => window.clipboardReads)).toBe(0);
   await page.getByRole('button', { name: 'Вставить из буфера' }).click();
   await expect(page.locator('[data-paste-json]')).toHaveValue(text('Из буфера'));
@@ -49,7 +49,7 @@ test('отказ доступа к буферу и неверный JSON ост�
   });
   await page.goto('./#constructor');
   await page.locator('[data-color-group=frame][data-color=terracotta]').click();
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   await page.getByRole('button', { name: 'Вставить из буфера' }).click();
   await expect(page.locator('[data-paste-error]')).toContainText('Вставьте JSON в поле');
   await page.locator('[data-paste-json]').fill('{broken');
@@ -58,7 +58,7 @@ test('отказ доступа к буферу и неверный JSON ост�
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.locator('[data-color-name=frame]')).toHaveText('Терракота');
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   await page.locator('[data-paste-json]').fill(text('Вручную'));
   await page.getByRole('button', { name: 'Загрузить в конструктор' }).click();
   await expect(page.locator('[data-build-name]')).toHaveValue('Вручную');
@@ -71,7 +71,7 @@ test('результат запоздавшего чтения не заменя
     } });
   }, text('Запоздавший буфер'));
   await page.goto('./#constructor');
-  await page.getByRole('button', { name: 'Импорт JSON ↑', exact: true }).click();
+  await page.getByRole('button', { name: 'Импорт JSON', exact: true }).click();
   await page.getByRole('button', { name: 'Вставить из буфера' }).click();
   await page.locator('[data-paste-json]').fill(text('Ручной ввод'));
   await page.evaluate(() => window.finishClipboardRead());
