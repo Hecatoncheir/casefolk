@@ -44,6 +44,85 @@ CI=true npm run test:browser
 npm run test:browser
 ```
 
+## Развёртывание на Raspberry Pi через Docker Hub
+
+Запускайте команды из корня репозитория в одном сеансе Bash. Для сборки нужны Node.js 22+ и Docker, для обновления через API — `curl` и `jq`. Kubernetes работает на Raspberry Pi с K3s.
+
+### 1. Собрать ARM64-образ
+
+Выберите коммит для публикации. Метка `sha-…` содержит его короткий идентификатор. `npm run build` подготовит файлы сайта в `dist/`, а Docker упакует их вместе с Nginx для `linux/arm64`.
+
+```bash
+IMAGE="docker.io/ras121354/casefolk:sha-$(git rev-parse --short=12 HEAD)"
+
+npm run check && npm test && npm run build &&
+  docker build --pull --platform linux/arm64 \
+    --file deploy/Dockerfile --tag "$IMAGE" .
+```
+
+При использовании устаревшего сборщика Docker добавьте `DOCKER_BUILDKIT=0` перед `docker build`.
+
+### 2. Опубликовать образ в Docker Hub
+
+Подтвердите вход в Docker Hub под `ras121354`. После публикации получите SHA-256 образа. Ссылка `DEPLOY_IMAGE` закрепляет конкретное содержимое образа для Kubernetes.
+
+```bash
+DEPLOY_IMAGE=''
+docker login &&
+  docker push --platform linux/arm64 "$IMAGE" &&
+  DIGEST=$(docker image inspect --format '{{json .RepoDigests}}' "$IMAGE" |
+    jq -er 'map(capture("^(docker[.]io/)?ras121354/casefolk@(?<digest>sha256:[0-9a-f]{64})$").digest) | first') &&
+  DEPLOY_IMAGE="$IMAGE@$DIGEST"
+```
+
+### 3. Развернуть или обновить в K3s
+
+При первом запуске создайте в кластере `main` пространство имён `casefolk`. Подготовьте манифест для загрузки образа из Docker Hub, затем примените его в Headlamp через **Create → Apply**. Манифест создаёт `Deployment` и `Service` с именем `casefolk`. На Pi должен быть свободен TCP-порт `8080`. [Создание ресурсов из YAML в Headlamp](https://headlamp.dev/blog/2026/05/15/kubernetes-dashboard-migration/#create-resources-using-yaml)
+
+```bash
+mkdir -p .artifacts
+sed -e "s|docker.io/library/casefolk:local|${DEPLOY_IMAGE:?Сначала выполните шаг 2}|" \
+    -e 's/- name: nginx$/- name: http/' \
+    -e 's/imagePullPolicy: Never$/imagePullPolicy: IfNotPresent/' \
+    deploy/k3s.yaml > .artifacts/casefolk-docker-hub.yaml
+```
+
+Для обновления существующего Deployment передайте новый `DEPLOY_IMAGE` в API Headlamp. Токен берётся из локального файла `~/.local/state/pi-kubernetes/pi-admin.token`.
+
+```bash
+KUBE_DIR="$HOME/.local/state/pi-kubernetes"
+URL='https://admin.hecatoncheir.netcraze.link/clusters/main/apis/apps/v1/namespaces/casefolk/deployments/casefolk'
+
+casefolk_api() {
+  local token
+  token=$(<"$KUBE_DIR/pi-admin.token") || return
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl --silent --show-error --fail-with-body --max-time 15 --header @- "$@"
+}
+
+casefolk_api --request PATCH \
+  --header 'Content-Type: application/strategic-merge-patch+json' \
+  --data "$(jq -nc --arg image "${DEPLOY_IMAGE:?Сначала выполните шаг 2}" \
+    '{spec:{template:{spec:{containers:[{name:"http",image:$image}]}}}}')" \
+  "$URL" | jq -r '.spec.template.spec.containers[] | select(.name == "http") | .image'
+```
+
+### 4. Проверить запуск и доступ из интернета
+
+Выполните запрос ниже после обновления. Команда вернёт `true`, когда Kubernetes обработает новое поколение Deployment и реплика станет доступна. При первом запуске статус можно посмотреть в Headlamp.
+
+```bash
+casefolk_api "$URL" | jq -e '
+  .status.observedGeneration == .metadata.generation and
+  .status.updatedReplicas == .spec.replicas and
+  .status.availableReplicas == .spec.replicas
+'
+```
+
+На Keenetic правило `Casefolk HTTP 8080` перенаправляет внешний IPv4 TCP `8080` на `192.168.1.144:8080`. Откройте сайт из внешней сети по HTTP. [Публичный адрес Casefolk](http://78-107-254-171.static.corbina.ru:8080/)
+
+Инструкция по передаче образа в K3s архивом лежит в [deploy/README.md](deploy/README.md).
+
 ## Файлы
 
 - `index.html`, `styles.css`, `js/` — самостоятельный сайт без зависимости от Codex.

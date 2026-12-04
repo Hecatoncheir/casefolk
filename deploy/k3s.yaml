@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: casefolk
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: casefolk
+  namespace: casefolk
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: casefolk
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: casefolk
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: docker.io/library/casefolk:local
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+              hostPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /casefolk/
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /casefolk/
+              port: http
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: nginx-tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: casefolk
+  namespace: casefolk
+spec:
+  selector:
+    app.kubernetes.io/name: casefolk
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
