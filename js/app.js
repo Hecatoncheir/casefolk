@@ -1,4 +1,4 @@
-import { availableColors, color, dimensions, escape, initial, maxFans, normalize, requestText, rows, sanitize } from './config.js';
+import { availableColors, availablePanelTypes, color, dimensions, escape, initial, maxFans, normalize, requestText, rows, sanitize } from './config.js';
 import { scene } from './preview.js';
 import { readState, writeState } from './storage.js';
 import { motion, reveal } from './motion.js';
@@ -128,6 +128,9 @@ function renderHelper() {
 }
 
 function render() {
+  if (!availablePanelTypes.includes(state.panelType)) state.panelType = availablePanelTypes[0];
+  find('[data-panel-type]').hidden = availablePanelTypes.length < 2;
+  setText('[data-size-label]', availablePanelTypes.length < 2 ? 'Размер корпуса' : 'Размер и панели');
   renderNavigation();
   renderControls();
   renderHelper();
@@ -163,20 +166,23 @@ function applyRoute() {
 function openSharedBuild() {
   let message;
   let failed = false;
+  let order = false;
   try {
     const shared = readSharedBuild(location.hash);
     if (!shared) return false;
     state = shared.config;
     editor = { id: null, name: shared.name };
+    order = new URLSearchParams(location.hash.split('?')[1]).get('order') === '1';
     message = 'Сборка открыта по ссылке. Сохраните вариант, чтобы добавить его в «Мои сборки».';
   } catch (error) {
     message = error.message;
     failed = true;
   }
-  navigate('config', 'case', false);
-  history.replaceState(null, '', '#constructor');
+  navigate('config', order ? 'summary' : 'case', false);
+  history.replaceState(null, '', order ? '#summary' : '#constructor');
   setText('[data-import-status]', message);
   find('[data-import-status]').setAttribute('role', failed ? 'alert' : 'status');
+  if (order) openOrder();
   return true;
 }
 
@@ -200,6 +206,7 @@ function openDialog(mode, title, description) {
   find('[data-request-panel]').hidden = mode !== 'request';
   find('[data-json-import-panel]').hidden = mode !== 'import';
   find('[data-json-copy-panel]').hidden = mode !== 'copy';
+  find('[data-order-panel]').hidden = mode !== 'order';
   setText('#cf-modal-title', title);
   setText('[data-modal-description]', description);
   setModalOpen(true);
@@ -209,8 +216,69 @@ function openDialog(mode, title, description) {
 
 function openRequest() {
   find('[data-request]').value = requestText(state);
-  openDialog('request', 'Ваш вариант сборки', 'Это демонстрация состава. Заявка никуда не отправляется; текст и JSON можно сохранить себе.');
+  openDialog('request', 'Ваш вариант сборки', 'Сохраните состав текстом или скачайте JSON.');
   find('[data-action=close]').focus();
+}
+
+async function openOrder() {
+  const button = find('[data-action=order]');
+  if (button.hasAttribute('aria-busy')) return;
+  button.setAttribute('aria-busy', 'true');
+  setText('[data-summary-status]', '');
+  try {
+    const response = await fetch('./api/order-options');
+    if (!response.ok) throw new Error();
+    const options = await response.json();
+    if (state.page !== 'config' || state.stage !== 'summary' || !find('[data-modal]').hidden) return;
+    if (options.enabled) {
+      setText('[data-order-error]', '');
+      openDialog('order', 'Заказать сборку', 'Укажите телефон или электронную почту. Свяжемся с вами, чтобы уточнить состав, стоимость и сроки.');
+      find('[data-order-panel] [name=name]').focus();
+    } else if (options.origin && (options.origin !== location.origin || location.pathname !== '/casefolk/')) {
+      const address = buildShareURL(state, editor.name, new URL('/casefolk/', options.origin));
+      location.assign(`${address}&order=1`);
+    } else {
+      throw new Error();
+    }
+  } catch {
+    setText('[data-summary-status]', 'Оформление заказа сейчас недоступно.');
+  } finally {
+    button.removeAttribute('aria-busy');
+  }
+}
+
+async function submitOrder(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = find('[data-order-submit]');
+  if (button.disabled) return;
+  const fields = Object.fromEntries(new FormData(form));
+  const { name, phone, email, comment } = fields;
+  if (!phone.trim() && !email.trim()) {
+    setText('[data-order-error]', 'Укажите телефон или электронную почту.');
+    form.elements.phone.focus();
+    return;
+  }
+  setText('[data-order-error]', '');
+  button.disabled = true;
+  let number;
+  try {
+    const response = await fetch('./api/orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: state, buildName: editor.name, contact: { name, phone, email }, comment }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    number = result.number;
+  } catch (error) {
+    setText('[data-order-error]', error instanceof TypeError || error instanceof SyntaxError ? 'Не удалось отправить заказ. Попробуйте ещё раз.' : error.message);
+  } finally {
+    button.disabled = false;
+  }
+  if (number) {
+    await closeRequest();
+    setText('[data-summary-status]', `Заказ №${number} принят. Свяжемся с вами для уточнения деталей.`);
+  }
 }
 
 function resetClipboardRead() {
@@ -229,12 +297,14 @@ function openImport() {
 
 async function closeRequest() {
   if (closingModal || find('[data-modal]').hidden) return;
+  if (dialogMode === 'order' && find('[data-order-submit]').disabled) return;
   closingModal = true;
   resetClipboardRead();
   await motion(find('[data-modal]'), [{ opacity: 1 }, { opacity: 0 }], 140);
   setModalOpen(false);
   if (dialogMode === 'import') find('[data-paste-json]').value = '';
   if (dialogMode === 'copy') find('[data-copy-json]').value = '';
+  if (dialogMode === 'order') find('[data-order-panel]').reset();
   closingModal = false;
   lastFocus?.focus();
 }
@@ -455,6 +525,7 @@ const actions = {
   'clipboard-read': pasteClipboard,
   'paste-import': importPastedJSON,
   discuss: openRequest,
+  order: openOrder,
   close: closeRequest,
   download: () => downloadVariant(),
   'select-request': () => { const field = find('[data-request]'); field.focus(); field.select(); },
@@ -499,6 +570,7 @@ find('[data-paste-json]').addEventListener('input', () => {
   resetClipboardRead();
   setText('[data-paste-error]', '');
 });
+find('[data-order-panel]').addEventListener('submit', submitOrder);
 
 window.addEventListener('storage', event => {
   if (event.key !== 'casefolk:v1:builds' && event.key !== null) return;
@@ -513,7 +585,7 @@ function handleModalKey(event) {
     return;
   }
   if (event.key !== 'Tab') return;
-  const items = all('[data-modal] button, [data-modal] textarea').filter(element => !element.disabled && element.getClientRects().length > 0);
+  const items = all('[data-modal] button, [data-modal] textarea, [data-modal] input').filter(element => !element.disabled && element.getClientRects().length > 0);
   const first = items[0];
   const last = items.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }

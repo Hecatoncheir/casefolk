@@ -3,6 +3,18 @@ kind: Namespace
 metadata:
   name: casefolk
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: casefolk-orders
+  namespace: casefolk
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,13 +43,20 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: nginx
+        - name: http
           image: docker.io/library/casefolk:local
           imagePullPolicy: Never
+          envFrom:
+            - secretRef:
+                name: casefolk-orders
+                optional: true
           ports:
             - name: http
               containerPort: 8080
               hostPort: 8080
+              protocol: TCP
+            - name: orders-proxy
+              containerPort: 8081
               protocol: TCP
           readinessProbe:
             httpGet:
@@ -52,21 +71,21 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 16Mi
+              memory: 32Mi
             limits:
-              memory: 64Mi
+              memory: 128Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
           volumeMounts:
-            - name: nginx-tmp
-              mountPath: /tmp
+            - name: orders
+              mountPath: /var/lib/casefolk/orders
       volumes:
-        - name: nginx-tmp
-          emptyDir:
-            sizeLimit: 16Mi
+        - name: orders
+          persistentVolumeClaim:
+            claimName: casefolk-orders
 ---
 apiVersion: v1
 kind: Service
@@ -80,3 +99,6 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+    - name: orders-proxy
+      port: 8081
+      targetPort: orders-proxy

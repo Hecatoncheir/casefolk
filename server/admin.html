@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заказы — Casefolk</title>
+  <link rel="icon" href="../assets/svg/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="./admin.js"></script>
+</head>
+<body>
+  <main id="casefolk-preview" class="cf-orders-page cf-wrap">
+    <header class="cf-orders-head">
+      <h1>Заказы</h1>
+      <a class="cf-button cf-light" href="../#constructor">Конструктор ↗</a>
+    </header>
+    <form class="cf-orders-filters" data-filters>
+      <label class="cf-order-field">Номер, имя или контакт<input type="search" name="search"></label>
+      <label class="cf-order-field">С даты<input type="date" name="from"></label>
+      <label class="cf-order-field">По дату<input type="date" name="to"></label>
+    </form>
+    <p class="cf-orders-status" data-list-status role="status">Загрузка заказов…</p>
+    <div class="cf-orders-grid">
+      <ul class="cf-orders-list" data-orders aria-label="Список заказов"></ul>
+      <div>
+        <p data-detail-status role="status"></p>
+        <section class="cf-order-detail" data-detail hidden>
+          <h2 data-order-title></h2>
+          <dl class="cf-summary-list" data-order-contact></dl>
+          <h3>Состав сборки</h3>
+          <dl class="cf-summary-list" data-order-config></dl>
+          <a class="cf-button" data-open-constructor target="_blank" rel="noopener">Открыть в конструкторе ↗</a>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

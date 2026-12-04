@@ -16,6 +16,8 @@ export const partOptions = {
   storage: ['SSD 1 ТБ', 'SSD 2 ТБ', 'Используем мои накопители', 'Помогите подобрать'],
 };
 
+export const availablePanelTypes = ['mesh'];
+
 export const initial = {
   version: 1,
   page: 'home', stage: 'case', material: 'PETG', frame: 'sage', panel: 'cream',

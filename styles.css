@@ -186,6 +186,27 @@
 #casefolk-preview .cf-build-name{display:grid;gap:6px;flex:1;min-width:190px;max-width:360px;font-size:11px;font-weight:700}
 #casefolk-preview .cf-name-input{width:100%;min-width:0;border:1px solid var(--cf-line);border-radius:10px;background:var(--cf-white);color:var(--cf-ink);padding:10px 12px;font:inherit;font-size:13px;min-height:42px}
 #casefolk-preview .cf-name-input:focus-visible{outline:3px solid #677b45;outline-offset:3px}
+
+#casefolk-preview .cf-order-form{display:grid;gap:12px}
+#casefolk-preview .cf-order-field{display:grid;gap:4px;font-size:13px;font-weight:700}
+#casefolk-preview .cf-order-field input,#casefolk-preview .cf-order-field textarea{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--cf-line);border-radius:8px;background:var(--cf-white);color:var(--cf-ink);font:inherit}
+#casefolk-preview .cf-order-field textarea{height:auto;min-height:80px}
+#casefolk-preview .cf-order-field :focus-visible{outline:3px solid #677b45;outline-offset:2px}
+#casefolk-preview .cf-order-form [data-order-error]:empty,#casefolk-preview [data-detail-status]:empty{display:none}
+#casefolk-preview.cf-orders-page{max-width:1120px;min-height:100vh;margin:auto;padding:32px clamp(16px,4vw,36px)}
+#casefolk-preview .cf-orders-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+#casefolk-preview .cf-orders-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+#casefolk-preview .cf-orders-status{margin:18px 0 8px}
+#casefolk-preview .cf-orders-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+#casefolk-preview .cf-orders-list{list-style:none;padding:0;margin:0;display:grid;gap:8px;align-content:start}
+#casefolk-preview .cf-orders-list button,#casefolk-preview .cf-order-detail{width:100%;background:var(--cf-white);border:1px solid var(--cf-line);border-radius:12px;text-align:left;padding:14px;overflow-wrap:anywhere}
+#casefolk-preview .cf-orders-list button:hover{border-color:var(--cf-muted)}
+#casefolk-preview .cf-orders-list small{display:block;color:var(--cf-muted);margin-top:5px}
+#casefolk-preview .cf-order-detail dd{white-space:pre-wrap}
+@media(max-width:620px){
+  #casefolk-preview .cf-orders-grid,#casefolk-preview .cf-orders-filters{grid-template-columns:1fr}
+  #casefolk-preview .cf-order-field input,#casefolk-preview .cf-order-field textarea{font-size:16px}
+}
 #casefolk-preview .cf-editor-actions,#casefolk-preview .cf-builds-actions{display:flex;gap:9px;flex-wrap:wrap}
 #casefolk-preview .cf-import-status{width:100%;font-size:11px;color:var(--cf-muted);line-height:1.7}
 #casefolk-preview .cf-import-status:empty{display:none}

@@ -1,0 +1,90 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { link, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { cleanName } from '../js/build-files.js';
+import { availablePanelTypes, isConfiguration, sanitize } from '../js/config.js';
+
+const fileKey = /^\d{19}-\d{2}_\d{2}_\d{4}$/;
+const calendar = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+
+export class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function field(value, maxLength) {
+  if (typeof value !== 'string' || value.length > maxLength) {
+    throw new RequestError(400, 'Проверьте длину полей формы.');
+  }
+  return value.trim();
+}
+
+function validateOrder(payload) {
+  if (!isConfiguration(payload?.config) || !availablePanelTypes.includes(payload.config.panelType)) {
+    throw new RequestError(400, 'Проверьте параметры сборки. Сейчас доступна сетчатая боковая панель.');
+  }
+  const name = field(payload.contact?.name, 80);
+  const phone = field(payload.contact?.phone ?? '', 32);
+  const email = field(payload.contact?.email ?? '', 160);
+  const comment = field(payload.comment ?? '', 1000);
+  if (!name || (!phone && !email)) throw new RequestError(400, 'Укажите имя и телефон или электронную почту.');
+  if (phone && (!/^[\d+().\s-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')))) {
+    throw new RequestError(400, 'Проверьте номер телефона.');
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RequestError(400, 'Проверьте адрес электронной почты.');
+  return { buildName: cleanName(payload.buildName), config: sanitize(payload.config), contact: { name, phone, email }, comment };
+}
+
+export async function createOrder(directory, payload) {
+  const data = validateOrder(payload);
+  const date = new Date();
+  const [day, month, year] = calendar.format(date).split('/');
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const temporary = path.join(directory, `.${randomUUID()}.tmp`);
+
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const number = `${date.getTime()}${randomInt(100000, 1000000)}`;
+      const id = `${number}-${day}_${month}_${year}`;
+      const order = { id, number, date: `${year}-${month}-${day}`, createdAt: date.toISOString(), ...data };
+      await writeFile(temporary, `${JSON.stringify(order, null, 2)}\n`, { mode: 0o600, flush: true });
+      try {
+        // Публикуем готовый файл одним действием без перезаписи существующего заказа.
+        await link(temporary, path.join(directory, `${id}.json`));
+        return { number };
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+      }
+    }
+    throw new Error('Не удалось выделить номер заказа.');
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
+
+export async function readOrder(directory, id) {
+  if (!fileKey.test(id)) throw new RequestError(404, 'Заказ не найден.');
+  try {
+    return JSON.parse(await readFile(path.join(directory, `${id}.json`), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new RequestError(404, 'Заказ не найден.');
+    throw error;
+  }
+}
+
+export async function listOrders(directory) {
+  const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const keys = entries.filter(entry => entry.isFile() && entry.name.endsWith('.json'))
+    .map(entry => entry.name.slice(0, -5)).filter(key => fileKey.test(key)).sort().reverse();
+  return Promise.all(keys.map(async key => {
+    const { id, number, date, createdAt, buildName, contact } = await readOrder(directory, key);
+    return { id, number, date, createdAt, buildName, contact };
+  }));
+}

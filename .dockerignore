@@ -3,4 +3,11 @@
 !dist/**
 !deploy/
 !deploy/Dockerfile
-!deploy/nginx.conf
+!package.json
+!scripts/
+!scripts/serve.mjs
+!server/
+!server/**
+!js/
+!js/config.js
+!js/build-files.js

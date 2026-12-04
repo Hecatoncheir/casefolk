@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { get } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { initial } from '../js/config.js';
+import { createSite } from '../server/app.mjs';
+
+const user = 'test-admin';
+const password = 'test-password';
+const authorization = `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+const headers = { 'Content-Type': 'application/json' };
+const sample = { config: initial, buildName: 'Рабочая сборка', contact: { name: 'Тестовый клиент', email: 'client@example.test' } };
+
+async function startSite(t, directory, options = {}) {
+  const server = createSite({ directory, user, password, ...options }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return `http://127.0.0.1:${server.address().port}/casefolk`;
+}
+
+async function orderDirectory(t) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'casefolk-orders-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+test('заказ сохраняется отдельным JSON и читается после перезапуска только с паролем', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const response = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(sample) });
+  assert.equal(response.status, 201);
+  const { number } = await response.json();
+  const [filename] = await readdir(directory);
+  assert.match(filename, new RegExp(`^${number}-\\d{2}_\\d{2}_\\d{4}\\.json$`));
+  const file = path.join(directory, filename);
+  assert.equal((await stat(file)).mode & 0o077, 0);
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(stored.config, initial);
+  assert.equal(stored.contact.email, sample.contact.email);
+
+  const restarted = await startSite(t, directory);
+  for (const route of ['/admin/', '/admin/admin.js', '/admin/api/orders', `/admin/api/orders/${stored.id}`]) {
+    const denied = await fetch(`${restarted}${route}`);
+    assert.equal(denied.status, 401);
+    assert.match(denied.headers.get('www-authenticate'), /^Basic /);
+  }
+  assert.equal((await fetch(`${restarted}/admin/`, { headers: { authorization: 'Basic d3Jvbmc=' } })).status, 401);
+  const recovered = await fetch(`${restarted}/admin/api/orders/${stored.id}`, { headers: { authorization } });
+  assert.deepEqual(await recovered.json(), stored);
+  const listing = await fetch(`${restarted}/admin/api/orders`, { headers: { authorization } });
+  assert.deepEqual((await listing.json()).map(order => order.number), [number]);
+  assert.equal((await fetch(`${restarted}/var/orders/${filename}`)).status, 404);
+});
+
+test('некорректные данные и заказ стеклянной панели отклоняются без записи', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  for (const payload of [
+    { ...sample, config: { ...initial, panelType: 'clear' } },
+    { ...sample, contact: { name: 'Имя' } },
+    { ...sample, contact: { name: 'Имя', phone: '123' } },
+    { ...sample, contact: { name: 'Имя', email: 'не адрес' } },
+  ]) {
+    const response = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(payload) });
+    assert.equal(response.status, 400);
+  }
+  const crossOrigin = await fetch(`${base}/api/orders`, {
+    method: 'POST', headers: { ...headers, Origin: 'https://other.example.test' }, body: JSON.stringify(sample),
+  });
+  assert.equal(crossOrigin.status, 403);
+  const oversized = await fetch(`${base}/api/orders`, {
+    method: 'POST', headers, body: JSON.stringify({ ...sample, comment: 'x'.repeat(17000) }),
+  });
+  assert.equal(oversized.status, 413);
+  assert.deepEqual(await readdir(directory), []);
+});
+
+test('одновременные заказы получают разные номера и доступны в списке', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const results = await Promise.all(Array.from({ length: 5 }, async () => {
+    const response = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(sample) });
+    assert.equal(response.status, 201);
+    return (await response.json()).number;
+  }));
+  assert.equal(new Set(results).size, results.length);
+  const listing = await fetch(`${base}/admin/api/orders`, { headers: { authorization } });
+  assert.deepEqual(new Set((await listing.json()).map(order => order.number)), new Set(results));
+  assert.equal((await readdir(directory)).length, results.length);
+});
+
+test('публичный HTTP направляет к HTTPS, а административный вход остаётся закрытым', async t => {
+  const directory = await orderDirectory(t);
+  const options = { orderOrigin: 'https://orders.example.test' };
+  const base = await startSite(t, directory, options);
+  const proxy = await startSite(t, directory, { ...options, trustProxy: true });
+  const host = { Host: 'orders.example.test' };
+  const [publicOptions] = await once(get(`${base}/api/order-options`, { headers: host }), 'response');
+  const body = await Array.fromAsync(publicOptions.setEncoding('utf8'));
+  assert.deepEqual(JSON.parse(body.join('')), { enabled: false, origin: 'https://orders.example.test' });
+  const forwarded = { ...host, authorization, 'X-Forwarded-Proto': 'https' };
+  const [insecure] = await once(get(`${base}/admin/`, { headers: forwarded }), 'response');
+  insecure.resume();
+  assert.equal(insecure.statusCode, 403);
+  assert.equal(insecure.headers['www-authenticate'], undefined);
+  const [secure] = await once(get(`${proxy}/admin/`, { headers: forwarded }), 'response');
+  secure.resume();
+  assert.equal(secure.statusCode, 200);
+});
