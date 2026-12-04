@@ -14,6 +14,7 @@ const password = 'test-password';
 const authorization = `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 const headers = { 'Content-Type': 'application/json' };
 const sample = { config: initial, buildName: 'Рабочая сборка', contact: { name: 'Тестовый клиент', email: 'client@example.test' } };
+const testSmtp = { host: 'smtp.resend.com', user: 'resend', password: 're_test', from: 'orders@example.test' };
 
 async function startSite(t, directory, options = {}) {
   const server = createSite({ directory, user, password, ...options }).listen(0, '127.0.0.1');
@@ -146,9 +147,7 @@ test('клиентское письмо содержит номер, стату�
 
 test('после записи заказа HTML-письмо отправляется только на указанный клиентом адрес', async t => {
   const directory = await orderDirectory(t);
-  const base = await startSite(t, directory, { smtp: {
-    host: 'smtp.resend.com', user: 'resend', password: 're_test', from: 'orders@example.test',
-  } });
+  const base = await startSite(t, directory, { smtp: testSmtp });
   const send = globalThis.fetch;
   const deliveries = [];
   t.mock.method(globalThis, 'fetch', (url, options) => {
@@ -177,6 +176,83 @@ test('после записи заказа HTML-письмо отправляе�
   const phoneOrder = await fetch(`${base}/api/orders`, { method: 'POST', headers, body: JSON.stringify(withoutEmail) });
   assert.equal(phoneOrder.status, 201);
   assert.equal(deliveries.length, 1);
+});
+
+test('уведомление администраторам содержит прямую ссылку и отдельный адрес для каждого получателя', { timeout: 5000 }, async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory, { smtp: testSmtp });
+  const recipients = ['orders@example.test', 'manager@example.test'];
+  const saved = await fetch(`${base}/admin/api/notifications`, {
+    method: 'PUT', headers: { ...headers, authorization }, body: JSON.stringify({ recipients }),
+  });
+  assert.equal(saved.status, 200);
+  const send = globalThis.fetch;
+  const delivery = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://api.resend.com/emails/batch') return send(url, options);
+    delivery.resolve(JSON.parse(options.body));
+    return Promise.resolve(Response.json({ data: [] }));
+  });
+  const response = await fetch(`${base}/api/orders`, {
+    method: 'POST', headers, body: JSON.stringify({ ...sample, contact: { name: 'Имя', phone: '+79991234567' } }),
+  });
+  assert.equal(response.status, 201);
+  const { number } = await response.json();
+  const [order] = await (await fetch(`${base}/admin/api/orders`, { headers: { authorization } })).json();
+  const messages = await delivery.promise;
+  assert.deepEqual(messages.map(message => message.to), recipients.map(recipient => [recipient]));
+  for (const { subject, html, text } of messages) {
+    const url = `${base}/admin/#orders/${order.id}`;
+    assert.equal(subject, `Casefolk Новый заказ №${number}`);
+    assert.ok(html.includes(`href="${url}"`));
+    assert.ok(text.includes(url));
+    assert.match(html, /<h1[^>]*>Новый заказ<\/h1>/);
+    assert.doesNotMatch(html + text, /79991234567/);
+  }
+  assert.equal((await fetch(`${base}/admin/api/orders/${order.id}`)).status, 401);
+});
+
+test('письмо о статусе уходит один раз после записи изменения и только клиенту с почтой', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory, { smtp: testSmtp });
+  const auth = { ...headers, authorization };
+  const send = globalThis.fetch;
+  const deliveries = [];
+  let orderFile;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://api.resend.com/emails') return send(url, options);
+    deliveries.push({ ...JSON.parse(options.body), key: options.headers['Idempotency-Key'], saved: orderFile && readFile(orderFile, 'utf8') });
+    return Promise.resolve(Response.json({ id: 'test-delivery' }));
+  });
+  const create = async payload => (await (await fetch(`${base}/api/orders`, {
+    method: 'POST', headers, body: JSON.stringify(payload),
+  })).json()).number;
+  const number = await create(sample);
+  const phoneNumber = await create({ ...sample, contact: { name: 'Имя', phone: '+79991234567' } });
+  const list = await (await fetch(`${base}/admin/api/orders`, { headers: auth })).json();
+  const orderId = orderNumber => list.find(order => order.number === orderNumber).id;
+  orderFile = path.join(directory, `${orderId(number)}.json`);
+  const update = (orderNumber, status) => fetch(`${base}/admin/api/orders/${orderId(orderNumber)}/status`, {
+    method: 'PUT', headers: auth, body: JSON.stringify({ status }),
+  });
+  assert.equal((await update(number, 'received')).status, 200);
+  assert.equal((await update(phoneNumber, 'in_progress')).status, 200);
+  assert.ok((await Promise.all([update(number, 'in_progress'), update(number, 'in_progress')])).every(response => response.ok));
+  assert.equal(deliveries.length, 2);
+  const [, message] = deliveries;
+  assert.deepEqual(message.to, [sample.contact.email]);
+  assert.equal(message.subject, `Casefolk Обновлён статус заказа №${number}`);
+  assert.equal(JSON.parse(await message.saved).status, 'in_progress');
+  assert.match(message.html, /<h1[^>]*>Статус заказа изменился<\/h1>/);
+  for (const body of [message.text, message.html]) {
+    assert.match(body, /Статус — В работе/);
+    assert.ok(body.includes(`${base}/#/orders/${number}`));
+  }
+  assert.equal((await update(number, 'received')).status, 200);
+  assert.equal((await update(number, 'in_progress')).status, 200);
+  assert.equal(deliveries.length, 4);
+  assert.equal(new Set(deliveries.map(item => item.key)).size, 4);
+  await Promise.all(deliveries.map(item => item.saved));
 });
 
 test('удаление требует авторизации и убирает только файл выбранного заказа', async t => {

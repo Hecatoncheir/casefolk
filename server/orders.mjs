@@ -124,7 +124,9 @@ export async function updateOrderStatus(directory, id, status) {
   if (typeof status !== 'string' || !Object.hasOwn(orderStatuses, status)) throw new RequestError(400, 'Выберите статус заказа.');
   const file = orderFile(directory, id);
   return writeOrder(file, async () => {
-    const updated = { ...await readOrder(directory, id), status };
+    const order = await readOrder(directory, id);
+    if (orderStatus(order) === status) return { order, changed: false };
+    const updated = { ...order, status };
     const temporary = path.join(directory, `.${randomUUID()}.tmp`);
     try {
       await writeFile(temporary, `${JSON.stringify(updated, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
@@ -132,7 +134,7 @@ export async function updateOrderStatus(directory, id, status) {
     } finally {
       await rm(temporary, { force: true });
     }
-    return { status };
+    return { order: updated, changed: true };
   });
 }
 

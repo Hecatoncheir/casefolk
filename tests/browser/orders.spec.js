@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { initial } from '../../js/config.js';
 import { buildShareURL } from '../../js/share-links.js';
 import { createSite } from '../../server/app.mjs';
+import { adminOrderEmail } from '../../server/order-email.mjs';
 
 test('ссылка на статус заказа доступна справа в шапке на узком и широком экране', async ({ page }) => {
   await page.goto('./#home');
@@ -142,8 +143,9 @@ test('заказ на мобильном экране открывается в 
     await page.reload();
     await expect(page.locator('[data-tracking-status]')).toContainText('В работе');
 
-    await page.goto(new URL('admin/', base).href);
-    await page.getByRole('button', { name: new RegExp(`Заказ №${number}`) }).click();
+    const linkFromEmail = adminOrderEmail(exported, base).text.split('\n').at(-1);
+    await page.goto(linkFromEmail);
+    await expect(page.getByRole('heading', { name: `Заказ №${number}`, exact: true })).toBeFocused();
     const remove = page.getByRole('button', { name: 'Удалить заказ' });
     page.once('dialog', dialog => dialog.dismiss());
     await remove.click();

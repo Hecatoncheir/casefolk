@@ -12,6 +12,7 @@ const listStatus = find('[data-list-status]');
 const exportButton = find('[data-export-orders]');
 const exportStatus = find('[data-export-status]');
 const detail = find('[data-detail]');
+const detailTitle = find('[data-order-title]');
 const detailStatus = find('[data-detail-status]');
 const deleteButton = find('[data-delete-order]');
 const statusForm = find('[data-order-status-form]');
@@ -90,7 +91,7 @@ function showRows(target, entries) {
   }));
 }
 
-async function openOrder(id) {
+async function openOrder(id, { focus = false } = {}) {
   const request = ++detailRequest;
   detail.dataset.id = id;
   detail.hidden = true;
@@ -98,7 +99,7 @@ async function openOrder(id) {
   try {
     const order = await getOrders(`/${encodeURIComponent(id)}`);
     if (request !== detailRequest) return;
-    find('[data-order-title]').textContent = `Заказ №${order.number}`;
+    detailTitle.textContent = `Заказ №${order.number}`;
     statusSelect.value = orderStatus(order);
     statusSelect.disabled = false;
     statusForm.querySelector('button').disabled = false;
@@ -112,14 +113,22 @@ async function openOrder(id) {
     find('[data-open-constructor]').href = buildShareURL(order.config, order.buildName || `Заказ №${order.number}`, new URL('../', location.href));
     detail.hidden = false;
     detailStatus.textContent = '';
+    if (focus) detailTitle.focus();
   } catch (error) {
-    if (request === detailRequest) detailStatus.textContent = error.message || 'Не удалось открыть заказ.';
+    if (request !== detailRequest) return;
+    detailStatus.textContent = error.message || 'Не удалось открыть заказ.';
+    if (focus) detailStatus.focus();
   }
+}
+
+function openLinkedOrder() {
+  const match = /^#orders\/(\d{19}-\d{2}_\d{2}_\d{4})$/.exec(location.hash);
+  if (match) openOrder(match[1], { focus: true });
 }
 
 async function deleteOrder() {
   const { id } = detail.dataset;
-  const title = find('[data-order-title]').textContent;
+  const title = detailTitle.textContent;
   if (!window.confirm(`Удалить «${title}»? Файл JSON будет удалён без возможности восстановления.`)) return;
   deleteButton.disabled = true;
   detailStatus.textContent = '';
@@ -185,3 +194,5 @@ try {
 } catch (error) {
   listStatus.textContent = error.message || 'Не удалось загрузить список заказов.';
 }
+window.addEventListener('hashchange', openLinkedOrder);
+openLinkedOrder();

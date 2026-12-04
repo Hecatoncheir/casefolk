@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { connect } from 'node:tls';
 import { validMailbox } from './email-address.mjs';
-import { customerOrderEmail } from './order-email.mjs';
+import { adminOrderEmail, customerOrderEmail, customerOrderStatusEmail } from './order-email.mjs';
 import { RequestError } from './orders.mjs';
 
 const settingsFile = 'notification-recipients.json';
@@ -133,41 +133,55 @@ async function sendMail(smtp, recipients, message) {
   }
 }
 
-async function sendCustomerEmail(smtp, order, origin) {
-  const recipient = order.contact.email;
-  const message = customerOrderEmail(order, origin);
-  if (smtp.host !== 'smtp.resend.com' || smtp.user !== 'resend' || !smtp.password.startsWith('re_')) {
-    return sendMail(smtp, [recipient], smtpMessage(smtp.from, `<${recipient}>`, message));
-  }
-  const response = await fetch('https://api.resend.com/emails', {
+async function sendWithResend(smtp, endpoint, payload, key) {
+  const response = await fetch(`https://api.resend.com/${endpoint}`, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(12000),
     headers: {
       Authorization: `Bearer ${smtp.password}`,
       'Content-Type': 'application/json',
-      'Idempotency-Key': `casefolk-order/${order.number}/customer`,
+      'Idempotency-Key': key,
     },
-    body: JSON.stringify({ ...message, subject: `Casefolk ${message.subject}`, from: smtp.from, to: [recipient] }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`Resend вернул HTTP ${response.status} при отправке клиенту.`);
+    throw new Error(`Resend вернул HTTP ${response.status} при отправке письма.`);
   }
-  const { id } = await response.json();
-  console.info('Resend принял письмо клиенту:', order.number, id);
+  return response.json();
+}
+
+async function sendOrderEmail(smtp, recipients, message, { key, blind = false }) {
+  if (!recipients.length) return;
+  if (smtp.host !== 'smtp.resend.com' || smtp.user !== 'resend' || !smtp.password.startsWith('re_')) {
+    const to = blind ? 'undisclosed-recipients:;' : `<${recipients[0]}>`;
+    return sendMail(smtp, recipients, smtpMessage(smtp.from, to, message));
+  }
+  const emails = recipients.map(recipient => ({ ...message, subject: `Casefolk ${message.subject}`, from: smtp.from, to: [recipient] }));
+  if (emails.length === 1) return sendWithResend(smtp, 'emails', emails[0], key);
+  const batchSize = 100;
+  for (let offset = 0; offset < emails.length; offset += batchSize) {
+    await sendWithResend(smtp, 'emails/batch', emails.slice(offset, offset + batchSize), `${key}/${offset}`);
+  }
+}
+
+async function sendCustomerEmail(smtp, order, message, event) {
+  if (!validMailbox(order.contact.email)) return;
+  const result = await sendOrderEmail(smtp, [order.contact.email], message, { key: `casefolk-order/${order.number}/${event}` });
+  if (result) console.info('Resend принял письмо клиенту:', order.number, result.id);
 }
 
 export async function notifyNewOrder(directory, smtp, order, origin) {
-  const adminUrl = new URL('/casefolk/admin/', origin).href;
-  const deliveries = [readRecipients(directory).then(recipients => sendMail(smtp, recipients, smtpMessage(
-    smtp.from, 'undisclosed-recipients:;', {
-      subject: `Новый заказ №${order.number}`,
-      text: `Поступил заказ №${order.number}.\n\nОткройте раздел заказов в Casefolk.\n${adminUrl}`,
-    },
-  )))];
-  if (order.contact.email) deliveries.push(sendCustomerEmail(smtp, order, origin));
+  const deliveries = [readRecipients(directory).then(recipients => sendOrderEmail(smtp, recipients, adminOrderEmail(order, origin), {
+    key: `casefolk-order/${order.number}/admin`, blind: true,
+  }))];
+  if (order.contact.email) deliveries.push(sendCustomerEmail(smtp, order, customerOrderEmail(order, origin), 'customer'));
   const results = await Promise.allSettled(deliveries);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) throw new Error(failures.map(result => result.reason.message).join(' '));
+}
+
+export async function notifyOrderStatus(smtp, order, origin) {
+  return sendCustomerEmail(smtp, order, customerOrderStatusEmail(order, origin), `status/${randomUUID()}`);
 }

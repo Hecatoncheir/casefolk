@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOrder, listOrders, readOrder, readOrders, readPublicOrder, removeOrder, RequestError, updateOrderStatus } from './orders.mjs';
 import { filterOrders } from './order-filters.js';
-import { configuredSmtp, notifyNewOrder, readRecipients, saveRecipients } from './notifications.mjs';
+import { configuredSmtp, notifyNewOrder, notifyOrderStatus, readRecipients, saveRecipients } from './notifications.mjs';
 
 const staticRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const adminFiles = new Map([
@@ -128,7 +128,11 @@ export function createSite({
     if (saveStatus) {
       requireMatchingOrigin(request, origin);
       const input = await readJson(request);
-      return json(response, 200, await updateOrderStatus(directory, statusMatch[1], input?.status));
+      const { order, changed } = await updateOrderStatus(directory, statusMatch[1], input?.status);
+      if (smtp && changed && order.contact.email) notifyOrderStatus(smtp, order, origin).catch(error => {
+        console.error('Проблема с уведомлением о статусе заказа:', order.number, error.message);
+      });
+      return json(response, 200, { status: input.status });
     }
     if (exportList) {
       requireMatchingOrigin(request, origin);
