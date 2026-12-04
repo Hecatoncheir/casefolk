@@ -9,6 +9,13 @@ const options = {
   user: process.env.CASEFOLK_ADMIN_USER,
   password: process.env.CASEFOLK_ADMIN_PASSWORD,
   orderOrigin: process.env.CASEFOLK_ORDER_ORIGIN,
+  smtp: {
+    host: process.env.CASEFOLK_SMTP_HOST,
+    port: Number(process.env.CASEFOLK_SMTP_PORT || 465),
+    user: process.env.CASEFOLK_SMTP_USER,
+    password: process.env.CASEFOLK_SMTP_PASSWORD,
+    from: process.env.CASEFOLK_SMTP_FROM,
+  },
 };
 
 createSite(options).listen(port, host, () => console.log(`Casefolk: http://${host}:${port}/casefolk/`));

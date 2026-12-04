@@ -76,15 +76,18 @@ export async function readOrder(directory, id) {
   }
 }
 
-export async function listOrders(directory) {
+export async function readOrders(directory) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
   const keys = entries.filter(entry => entry.isFile() && entry.name.endsWith('.json'))
     .map(entry => entry.name.slice(0, -5)).filter(key => fileKey.test(key)).sort().reverse();
-  return Promise.all(keys.map(async key => {
-    const { id, number, date, createdAt, buildName, contact } = await readOrder(directory, key);
-    return { id, number, date, createdAt, buildName, contact };
+  return Promise.all(keys.map(key => readOrder(directory, key)));
+}
+
+export async function listOrders(directory) {
+  return (await readOrders(directory)).map(({ id, number, date, createdAt, buildName, contact }) => ({
+    id, number, date, createdAt, buildName, contact,
   }));
 }

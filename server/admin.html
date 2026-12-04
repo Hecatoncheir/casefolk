@@ -14,25 +14,60 @@
       <h1>Заказы</h1>
       <a class="cf-button cf-light" href="../#constructor">Конструктор ↗</a>
     </header>
-    <form class="cf-orders-filters" data-filters>
-      <label class="cf-order-field">Номер, имя или контакт<input type="search" name="search"></label>
-      <label class="cf-order-field">С даты<input type="date" name="from"></label>
-      <label class="cf-order-field">По дату<input type="date" name="to"></label>
-    </form>
-    <p class="cf-orders-status" data-list-status role="status">Загрузка заказов…</p>
-    <div class="cf-orders-grid">
-      <ul class="cf-orders-list" data-orders aria-label="Список заказов"></ul>
-      <div>
-        <p data-detail-status role="status"></p>
-        <section class="cf-order-detail" data-detail hidden>
-          <h2 data-order-title></h2>
-          <dl class="cf-summary-list" data-order-contact></dl>
-          <h3>Состав сборки</h3>
-          <dl class="cf-summary-list" data-order-config></dl>
-          <a class="cf-button" data-open-constructor target="_blank" rel="noopener">Открыть в конструкторе ↗</a>
-        </section>
+    <nav class="cf-orders-tabs" aria-label="Разделы заказов">
+      <a href="#orders" data-orders-tab aria-current="page">Заказы</a>
+      <a href="#notifications" data-notifications-tab>Уведомления</a>
+    </nav>
+    <div data-orders-view>
+      <form class="cf-orders-filters" data-filters>
+        <label class="cf-order-field">Номер, имя или контакт<input type="search" name="search"></label>
+        <details class="cf-order-calendar" data-date-range>
+          <summary>Период · Все даты</summary>
+          <div class="cf-date-picker">
+            <div class="cf-date-month">
+              <button type="button" data-month-step="-1" aria-label="Предыдущий месяц">‹</button>
+              <strong data-month-label aria-live="polite"></strong>
+              <button type="button" data-month-step="1" aria-label="Следующий месяц">›</button>
+            </div>
+            <div class="cf-date-grid cf-date-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+            <div class="cf-date-grid" data-calendar-days role="group" aria-label="Дни месяца"></div>
+            <p class="cf-date-hint" data-date-hint aria-live="polite">Выберите начало периода.</p>
+            <div class="cf-date-fields">
+              <label class="cf-order-field">С даты<input type="date" name="from"></label>
+              <label class="cf-order-field">По дату<input type="date" name="to"></label>
+            </div>
+            <button class="cf-button cf-light" type="button" data-clear-range>Сбросить даты</button>
+          </div>
+        </details>
+      </form>
+      <div class="cf-orders-toolbar">
+        <p class="cf-orders-status" data-list-status role="status">Загрузка заказов…</p>
+        <button class="cf-button" type="button" data-export-orders aria-label="Экспорт отфильтрованных заказов" disabled>Экспорт</button>
+      </div>
+      <p class="cf-orders-status" data-export-status role="status"></p>
+      <div class="cf-orders-grid">
+        <ul class="cf-orders-list" data-orders aria-label="Список заказов"></ul>
+        <div>
+          <p data-detail-status role="status"></p>
+          <section class="cf-order-detail" data-detail hidden>
+            <h2 data-order-title></h2>
+            <dl class="cf-summary-list" data-order-contact></dl>
+            <h3>Состав сборки</h3>
+            <dl class="cf-summary-list" data-order-config></dl>
+            <a class="cf-button" data-open-constructor target="_blank" rel="noopener">Открыть в конструкторе ↗</a>
+          </section>
+        </div>
       </div>
     </div>
+    <section class="cf-notifications" data-notifications-view hidden>
+      <h2>Почтовые уведомления</h2>
+      <p data-mail-state></p>
+      <form class="cf-notifications-form" data-notifications-form>
+        <label class="cf-order-field">Адреса получателей<textarea name="recipients" rows="6" maxlength="12000" placeholder="По одному адресу в строке" disabled></textarea></label>
+        <button class="cf-button" type="submit" disabled>Сохранить адреса</button>
+        <p data-mail-status role="status"></p>
+      </form>
+    </section>
   </main>
 </body>
 </html>

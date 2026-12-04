@@ -1,10 +1,15 @@
 import { rows } from '../js/config.js';
 import { buildShareURL } from '../js/share-links.js';
+import { bindOrderCalendar } from './order-calendar.js';
+import { filterOrders } from './order-filters.js';
+import { bindNotifications } from './admin-notifications.js';
 
 const find = selector => document.querySelector(selector);
 const filters = find('[data-filters]');
 const list = find('[data-orders]');
 const listStatus = find('[data-list-status]');
+const exportButton = find('[data-export-orders]');
+const exportStatus = find('[data-export-status]');
 const detail = find('[data-detail]');
 const detailStatus = find('[data-detail-status]');
 let orders = [];
@@ -17,27 +22,55 @@ async function getOrders(path = '') {
   return result;
 }
 
+function currentFilters() {
+  return { search: filters.elements.search.value, from: filters.elements.from.value, to: filters.elements.to.value };
+}
+
 function renderList() {
-  const search = filters.elements.search.value.trim().toLocaleLowerCase('ru');
-  const from = filters.elements.from.value;
-  const to = filters.elements.to.value;
-  const matches = orders.filter(order => {
-    const contact = [order.number, order.buildName, ...Object.values(order.contact)].join(' ').toLocaleLowerCase('ru');
-    return contact.includes(search) && (!from || order.date >= from) && (!to || order.date <= to);
-  });
+  const matches = filterOrders(orders, currentFilters());
   list.replaceChildren(...matches.map(order => {
     const item = document.createElement('li');
     const button = document.createElement('button');
     const caption = document.createElement('small');
+    const download = document.createElement('a');
     button.type = 'button';
     button.dataset.openOrder = order.id;
     button.textContent = `Заказ №${order.number}`;
     caption.textContent = `${order.date.split('-').reverse().join('.')} · ${order.contact.name}`;
     button.append(caption);
-    item.append(button);
+    download.className = 'cf-button cf-light';
+    download.href = `./api/orders/${encodeURIComponent(order.id)}/export`;
+    download.download = `${order.id}.json`;
+    download.textContent = 'Экспорт';
+    download.setAttribute('aria-label', `Экспорт заказа №${order.number}`);
+    item.append(button, download);
     return item;
   }));
   listStatus.textContent = matches.length ? `Найдено: ${matches.length}` : 'Заказы не найдены.';
+  exportButton.disabled = !matches.length || exportButton.hasAttribute('aria-busy');
+}
+
+async function exportOrders() {
+  exportStatus.textContent = '';
+  exportButton.disabled = true;
+  exportButton.setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch('./api/orders/export', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(currentFilters()),
+    });
+    if (!response.ok) throw new Error();
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'casefolk-orders.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    exportStatus.textContent = 'Не удалось экспортировать заказы. Попробуйте ещё раз.';
+  } finally {
+    exportButton.removeAttribute('aria-busy');
+    exportButton.disabled = list.childElementCount === 0;
+  }
 }
 
 function showRows(target, entries) {
@@ -75,6 +108,9 @@ async function openOrder(id) {
 
 filters.addEventListener('submit', event => event.preventDefault());
 filters.addEventListener('input', renderList);
+bindOrderCalendar(find('[data-date-range]'));
+bindNotifications();
+exportButton.addEventListener('click', exportOrders);
 list.addEventListener('click', event => {
   const button = event.target.closest('[data-open-order]');
   if (button) openOrder(button.dataset.openOrder);

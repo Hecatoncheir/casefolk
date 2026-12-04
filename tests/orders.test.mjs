@@ -92,6 +92,60 @@ test('одновременные заказы получают разные но
   assert.equal((await readdir(directory)).length, results.length);
 });
 
+test('экспорт требует входа и сохраняет полные данные выбранных заказов', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  for (const name of ['Анна', 'Борис']) {
+    const response = await fetch(`${base}/api/orders`, {
+      method: 'POST', headers, body: JSON.stringify({ ...sample, contact: { ...sample.contact, name }, comment: 'Уточнить сроки' }),
+    });
+    assert.equal(response.status, 201);
+  }
+  const admin = `${base}/admin/api/orders`;
+  const listing = await fetch(admin, { headers: { authorization } });
+  const selected = (await listing.json()).find(order => order.contact.name === 'Анна');
+  const body = JSON.stringify({ search: ' АННА ', from: selected.date, to: selected.date });
+  assert.equal((await fetch(`${admin}/export`, { method: 'POST', headers, body })).status, 401);
+  assert.equal((await fetch(`${admin}/${selected.id}/export`)).status, 401);
+  const authHeaders = { ...headers, authorization };
+  const invalidOrigin = await fetch(`${admin}/export`, {
+    method: 'POST', headers: { ...authHeaders, Origin: 'https://other.example.test' }, body,
+  });
+  assert.equal(invalidOrigin.status, 403);
+  const combined = await fetch(`${admin}/export`, { method: 'POST', headers: authHeaders, body });
+  assert.equal(combined.status, 200);
+  assert.match(combined.headers.get('content-disposition'), /^attachment; filename="casefolk-orders-\d{4}-\d{2}-\d{2}\.json"$/);
+  const single = await fetch(`${admin}/${selected.id}/export`, { headers: authHeaders });
+  assert.equal(single.status, 200);
+  assert.equal(single.headers.get('content-disposition'), `attachment; filename="${selected.id}.json"`);
+  const stored = JSON.parse(await readFile(path.join(directory, `${selected.id}.json`), 'utf8'));
+  assert.deepEqual(await single.json(), stored);
+  assert.deepEqual(await combined.json(), [stored]);
+  const outside = await fetch(`${admin}/export`, { method: 'POST', headers: authHeaders, body: '{"from":"2099-01-01"}' });
+  assert.deepEqual(await outside.json(), []);
+});
+
+test('администратор сохраняет адреса уведомлений отдельно от заказов', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const route = `${base}/admin/api/notifications`;
+  const recipients = ['orders@example.test', 'operations@example.test'];
+  const body = JSON.stringify({ recipients: [...recipients, recipients[0]] });
+  assert.equal((await fetch(route)).status, 401);
+  assert.equal((await fetch(route, { method: 'PUT', headers, body })).status, 401);
+  const invalid = await fetch(route, {
+    method: 'PUT', headers: { ...headers, authorization }, body: JSON.stringify({ recipients: ['test@example.test\r\nX-Header: test'] }),
+  });
+  assert.equal(invalid.status, 400);
+  const saved = await fetch(route, { method: 'PUT', headers: { ...headers, authorization }, body });
+  assert.deepEqual(await saved.json(), { recipients, configured: false });
+  const restarted = await startSite(t, directory);
+  const settings = await fetch(`${restarted}/admin/api/notifications`, { headers: { authorization } });
+  assert.deepEqual(await settings.json(), { recipients, configured: false });
+  const listing = await fetch(`${restarted}/admin/api/orders`, { headers: { authorization } });
+  assert.deepEqual(await listing.json(), []);
+});
+
 test('публичный HTTP направляет к HTTPS, а административный вход остаётся закрытым', async t => {
   const directory = await orderDirectory(t);
   const options = { orderOrigin: 'https://orders.example.test' };

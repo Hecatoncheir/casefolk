@@ -3,12 +3,17 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createOrder, listOrders, readOrder, RequestError } from './orders.mjs';
+import { createOrder, listOrders, readOrder, readOrders, RequestError } from './orders.mjs';
+import { filterOrders } from './order-filters.js';
+import { configuredSmtp, notifyNewOrder, readRecipients, saveRecipients } from './notifications.mjs';
 
 const staticRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const adminFiles = new Map([
   ['/admin/', new URL('./admin.html', import.meta.url)],
   ['/admin/admin.js', new URL('./admin.js', import.meta.url)],
+  ['/admin/order-calendar.js', new URL('./order-calendar.js', import.meta.url)],
+  ['/admin/order-filters.js', new URL('./order-filters.js', import.meta.url)],
+  ['/admin/admin-notifications.js', new URL('./admin-notifications.js', import.meta.url)],
 ]);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -27,6 +32,12 @@ function send(response, status, body, type, headers = {}) {
 
 function json(response, status, value, headers) {
   send(response, status, JSON.stringify(value), 'application/json; charset=utf-8', headers);
+}
+
+function downloadJson(response, value, filename) {
+  send(response, 200, `${JSON.stringify(value, null, 2)}\n`, 'application/json; charset=utf-8', {
+    'Content-Disposition': `attachment; filename="${filename}"`,
+  });
 }
 
 async function sendFile(response, source, extension) {
@@ -63,8 +74,21 @@ function trustedOrigin(request, publicOrigin, trustProxy) {
   return '';
 }
 
+function requireMatchingOrigin(request, origin) {
+  if (request.headers.origin && request.headers.origin !== origin) throw new RequestError(403, 'Недопустимый источник запроса.');
+}
+
+function validateFilters(filters) {
+  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) throw new RequestError(400, 'Проверьте фильтры экспорта.');
+  const { search = '', from = '', to = '' } = filters;
+  if ([search, from, to].some(value => typeof value !== 'string') || [from, to].some(day => day && !/^\d{4}-\d{2}-\d{2}$/.test(day))) {
+    throw new RequestError(400, 'Проверьте фильтры экспорта.');
+  }
+  return { search, from, to };
+}
+
 export function createSite({
-  directory = path.resolve('var/orders'), user = '', password = '', orderOrigin = '', trustProxy = false,
+  directory = path.resolve('var/orders'), user = '', password = '', orderOrigin = '', trustProxy = false, smtp: smtpOptions,
 } = {}) {
   if (!path.relative(staticRoot, path.resolve(directory)).startsWith('..')) {
     throw new Error('Папка заказов должна находиться вне dist/.');
@@ -75,10 +99,13 @@ export function createSite({
   }
   if (user.includes(':')) throw new Error('Имя администратора должно быть без двоеточий.');
   const credentials = user && password ? digest(`${user}:${password}`) : null;
+  const smtp = configuredSmtp(smtpOptions);
 
-  async function admin(request, response, pathname, base) {
+  async function admin(request, response, pathname, base, origin) {
     if (!credentials) throw new RequestError(503, 'Вход в раздел заказов пока не настроен.');
-    if (!['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
+    const exportList = pathname === '/admin/api/orders/export' && request.method === 'POST';
+    const saveMail = pathname === '/admin/api/notifications' && request.method === 'PUT';
+    if (!exportList && !saveMail && !['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
     if (pathname === '/admin') return response.writeHead(308, { Location: `${base}/admin/` }).end();
     const authorization = /^Basic (\S+)$/i.exec(request.headers.authorization || '')?.[1] || '';
     if (!timingSafeEqual(credentials, digest(Buffer.from(authorization, 'base64')))) {
@@ -87,9 +114,25 @@ export function createSite({
       });
     }
     if (adminFiles.has(pathname)) return sendFile(response, adminFiles.get(pathname), pathname.endsWith('.js') ? '.js' : '.html');
+    if (saveMail) {
+      requireMatchingOrigin(request, origin);
+      const input = await readJson(request);
+      return json(response, 200, { recipients: await saveRecipients(directory, input?.recipients), configured: Boolean(smtp) });
+    }
+    if (pathname === '/admin/api/notifications') return json(response, 200, { recipients: await readRecipients(directory), configured: Boolean(smtp) });
     if (pathname === '/admin/api/orders') return json(response, 200, await listOrders(directory));
-    const id = /^\/admin\/api\/orders\/([^/]+)$/.exec(pathname)?.[1];
-    if (id) return json(response, 200, await readOrder(directory, id));
+    if (exportList) {
+      requireMatchingOrigin(request, origin);
+      const filters = validateFilters(await readJson(request));
+      const orders = filterOrders(await readOrders(directory), filters);
+      return downloadJson(response, orders, `casefolk-orders-${new Date().toISOString().slice(0, 10)}.json`);
+    }
+    const match = /^\/admin\/api\/orders\/([^/]+)(\/export)?$/.exec(pathname);
+    if (match) {
+      const [, id, exportOrder] = match;
+      const order = await readOrder(directory, id);
+      return exportOrder ? downloadJson(response, order, `${id}.json`) : json(response, 200, order);
+    }
     throw new RequestError(404, 'Страница не найдена.');
   }
 
@@ -109,11 +152,15 @@ export function createSite({
       }
       if (isAdmin || pathname === '/api/orders') {
         if (!origin) throw new RequestError(403, 'Откройте раздел заказов по HTTPS.');
-        if (isAdmin) return await admin(request, response, pathname, base);
+        if (isAdmin) return await admin(request, response, pathname, base, origin);
         if (request.method !== 'POST') throw new RequestError(405, 'Метод не поддерживается.');
         if (!ordersEnabled) throw new RequestError(503, 'Приём заказов пока не настроен.');
-        if (request.headers.origin && request.headers.origin !== origin) throw new RequestError(403, 'Недопустимый источник запроса.');
-        return json(response, 201, await createOrder(directory, await readJson(request)));
+        requireMatchingOrigin(request, origin);
+        const order = await createOrder(directory, await readJson(request));
+        if (smtp) notifyNewOrder(directory, smtp, order, new URL('/casefolk/admin/', origin).href).catch(error => {
+          console.error('Проблема с уведомлением о заказе:', order.number, error.message);
+        });
+        return json(response, 201, order);
       }
       if (!['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, 'Метод не поддерживается.');
       if (decoded === '/' || decoded === '/casefolk') return response.writeHead(308, { Location: `/casefolk/${url.search}` }).end();
