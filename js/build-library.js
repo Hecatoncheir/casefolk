@@ -1,4 +1,4 @@
-import { isConfiguration, sanitize } from './config.js';
+import { isConfiguration, sanitize, snapshot } from './config.js';
 import { cleanName } from './build-files.js';
 
 const key = 'casefolk:v1:builds';
@@ -51,7 +51,7 @@ export function saveBuild(config, { id = null, name = '' } = {}, storage) {
     name: cleanName(name) || existing?.name || `Сборка ${entries.length + 1}`,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
-    config: sanitize(config),
+    config: snapshot(config),
   };
   store([build, ...entries.filter(entry => entry.id !== build.id)], storage);
   return build;

@@ -1,4 +1,4 @@
-import { isConfiguration, sanitize } from './config.js';
+import { isConfiguration, sanitize, snapshot } from './config.js';
 
 export const maxImportBytes = 256 * 1024;
 
@@ -21,7 +21,7 @@ export function parseBuildJSON(text) {
 }
 
 export function buildJSON(config, name = '') {
-  const value = sanitize(config);
+  const value = snapshot(config);
   if (cleanName(name)) value.name = cleanName(name);
   return JSON.stringify(value, null, 2);
 }

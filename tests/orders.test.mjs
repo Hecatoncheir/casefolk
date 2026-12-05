@@ -57,6 +57,24 @@ test('заказ сохраняется отдельным JSON и читает�
   assert.equal((await fetch(`${restarted}/var/orders/${filename}`)).status, 404);
 });
 
+test('свой корпус сохраняется в заказе и на странице статуса без настроек печати', async t => {
+  const directory = await orderDirectory(t);
+  const base = await startSite(t, directory);
+  const hardware = { case: { name: 'Мой корпус', specs: { maxGpu: 280 } }, gpu: { name: 'Моя карта', specs: { length: 270 }, url: 'https://ozon.ru/t/MyCard?from=app', productUrl: 'https://www.ozon.ru/product/123456/' } };
+  const response = await fetch(`${base}/api/orders`, {
+    method: 'POST', headers, body: JSON.stringify({ ...sample, config: { ...initial, caseMode: 'own', hardware } }),
+  });
+  assert.equal(response.status, 201);
+  const { number } = await response.json();
+  const status = await (await fetch(`${base}/api/orders/${number}`)).json();
+  const [file] = await readdir(directory);
+  const stored = JSON.parse(await readFile(path.join(directory, file), 'utf8'));
+  assert.deepEqual(stored.config, status.config);
+  assert.deepEqual(status.config.hardware, hardware);
+  assert.equal(status.config.material, undefined);
+  assert.doesNotMatch(JSON.stringify(rows(status.config)), /HYPER|PETG/);
+});
+
 test('некорректные данные и заказ стеклянной панели отклоняются без записи', async t => {
   const directory = await orderDirectory(t);
   const base = await startSite(t, directory);
@@ -74,7 +92,7 @@ test('некорректные данные и заказ стеклянной �
   });
   assert.equal(crossOrigin.status, 403);
   const oversized = await fetch(`${base}/api/orders`, {
-    method: 'POST', headers, body: JSON.stringify({ ...sample, comment: 'x'.repeat(17000) }),
+    method: 'POST', headers, body: JSON.stringify({ ...sample, comment: 'x'.repeat(65537) }),
   });
   assert.equal(oversized.status, 413);
   assert.deepEqual(await readdir(directory), []);

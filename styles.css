@@ -315,3 +315,15 @@
 @media(min-width:621px) and (max-width:850px){#casefolk-preview .cf-top{flex-wrap:wrap}#casefolk-preview .cf-top nav .cf-nav:nth-child(3){display:block}}
 @media(max-width:1000px){#casefolk-preview .cf-builds-head{display:block}#casefolk-preview .cf-builds-actions{margin-top:20px}#casefolk-preview .cf-builds-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){#casefolk-preview .cf-top nav{width:100%;margin-left:0;justify-content:space-between}#casefolk-preview .cf-top nav .cf-nav{display:block;font-size:12px}#casefolk-preview .cf-build-name{max-width:none;width:100%}#casefolk-preview .cf-name-input{font-size:16px}#casefolk-preview .cf-editor-tools{gap:13px}#casefolk-preview .cf-editor-actions{width:100%}#casefolk-preview .cf-builds-grid{grid-template-columns:1fr}#casefolk-preview .cf-builds-head h1{font-size:34px}#casefolk-preview .cf-builds-page{padding-top:27px}#casefolk-preview .cf-build-card-actions button{min-height:44px}#casefolk-preview .cf-build-picture .cf-scene{max-height:300px}}
+
+#casefolk-preview .cf-case-choice{margin-bottom:20px;border-bottom:1px solid var(--cf-line)}
+#casefolk-preview .cf-hardware-card{min-width:0;padding:14px 0;border-top:1px solid var(--cf-line);overflow-wrap:anywhere}
+#casefolk-preview .cf-hardware-card h3,#casefolk-preview .cf-checks h3{margin:0 0 10px;font-size:16px}
+#casefolk-preview .cf-hardware-card .cf-component-field{margin:8px 0;font-size:12px}
+#casefolk-preview .cf-hardware-actions{display:flex;gap:16px}
+#casefolk-preview .cf-hardware-form{padding:14px;background:#f2f3ea;border-radius:12px}
+#casefolk-preview .cf-hardware-form input{font:inherit;font-weight:500;min-width:0;width:100%;border:1px solid var(--cf-line);border-radius:8px;padding:10px;background:var(--cf-paper)}
+#casefolk-preview .cf-spec-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:0 10px}
+#casefolk-preview .cf-hardware-form .cf-actions{margin-top:12px}
+#casefolk-preview .cf-own-preview{display:grid;gap:9px;padding:22px;border-radius:18px;background:#e9ecdf;overflow-wrap:anywhere}
+#casefolk-preview .cf-summary-list dd{overflow-wrap:anywhere;min-width:0}

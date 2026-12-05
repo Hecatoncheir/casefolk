@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { cleanName } from '../js/build-files.js';
-import { availablePanelTypes, isConfiguration, sanitize } from '../js/config.js';
+import { availablePanelTypes, isConfiguration, snapshot } from '../js/config.js';
 import { orderStatus, orderStatuses } from '../js/order-status.js';
 import { validMailbox } from './email-address.mjs';
 
@@ -27,7 +27,7 @@ function field(value, maxLength) {
 }
 
 function validateOrder(payload) {
-  if (!isConfiguration(payload?.config) || !availablePanelTypes.includes(payload.config.panelType)) {
+  if (!isConfiguration(payload?.config) || (payload.config.caseMode !== 'own' && !availablePanelTypes.includes(payload.config.panelType))) {
     throw new RequestError(400, 'Проверьте параметры сборки. Сейчас доступна сетчатая боковая панель.');
   }
   const name = field(payload.contact?.name, 80);
@@ -39,7 +39,7 @@ function validateOrder(payload) {
     throw new RequestError(400, 'Проверьте номер телефона.');
   }
   if (email && !validMailbox(email)) throw new RequestError(400, 'Проверьте адрес электронной почты.');
-  return { buildName: cleanName(payload.buildName), config: sanitize(payload.config), contact: { name, phone, email }, comment };
+  return { buildName: cleanName(payload.buildName), config: snapshot(payload.config), contact: { name, phone, email }, comment };
 }
 
 export async function createOrder(directory, payload) {
@@ -106,7 +106,7 @@ export async function readPublicOrder(directory, number) {
   const key = (await orderKeys(directory)).find(id => id.startsWith(`${number}-`));
   if (!key) throw new RequestError(404, 'Заказ не найден. Проверьте номер.');
   const order = await readOrder(directory, key);
-  return { number: order.number, date: order.date, config: sanitize(order.config), status: orderStatus(order) };
+  return { number: order.number, date: order.date, config: snapshot(order.config), status: orderStatus(order) };
 }
 
 async function writeOrder(file, write) {

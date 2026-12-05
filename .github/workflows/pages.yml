@@ -28,6 +28,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+        env:
+          CASEFOLK_OZON_API_ORIGIN: ${{ vars.CASEFOLK_OZON_API_ORIGIN }}
       - name: Установить Chromium для проверки интерфейса
         run: npx playwright install --with-deps chromium
       - run: npm run test:browser

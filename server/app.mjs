@@ -1,3 +1,4 @@
+import { resolveOzon } from './ozon.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -49,7 +50,7 @@ async function sendFile(response, source, extension) {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = maxBodyBytes) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] || '')) {
     throw new RequestError(415, 'Ожидается запрос в формате JSON.');
   }
@@ -57,7 +58,7 @@ async function readJson(request) {
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     length += chunk.length;
-    if (length > maxBodyBytes) {
+    if (length > limit) {
       request.resume();
       throw new RequestError(413, 'Превышен допустимый размер заказа.');
     }
@@ -164,6 +165,16 @@ export function createSite({
       const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
       const origin = trustedOrigin(request, publicOrigin, trustProxy);
       const ordersEnabled = Boolean(origin && (credentials || !publicOrigin));
+      const shortLink = /^\/api\/ozon\/([\w-]{1,80})$/.exec(pathname);
+      if (shortLink && request.method === 'GET') {
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        try {
+          const item = await resolveOzon(shortLink[1]);
+          return json(response, 200, item, headers);
+        } catch (error) {
+          return json(response, 502, { error: error.message }, headers);
+        }
+      }
       if (pathname === '/api/order-options' && request.method === 'GET') {
         return json(response, 200, { enabled: ordersEnabled, origin: origin ? '' : publicOrigin?.origin || '' });
       }
@@ -173,7 +184,7 @@ export function createSite({
         if (request.method !== 'POST') throw new RequestError(405, 'Метод не поддерживается.');
         if (!ordersEnabled) throw new RequestError(503, 'Приём заказов пока не настроен.');
         requireMatchingOrigin(request, origin);
-        const order = await createOrder(directory, await readJson(request));
+        const order = await createOrder(directory, await readJson(request, 64 * 1024));
         if (smtp) notifyNewOrder(directory, smtp, order, origin).catch(error => {
           console.error('Проблема с уведомлением о заказе:', order.number, error.message);
         });

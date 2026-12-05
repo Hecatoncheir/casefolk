@@ -8,7 +8,7 @@ COPY package.json ./
 COPY dist/ ./dist/
 COPY scripts/serve.mjs ./scripts/
 COPY server/ ./server/
-COPY js/config.js js/build-files.js js/order-status.js ./js/
+COPY js/product-query.js js/hardware.js js/config.js js/build-files.js js/order-status.js ./js/
 
 USER 101:101
 EXPOSE 8080 8081

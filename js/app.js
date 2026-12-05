@@ -1,4 +1,5 @@
-import { availableColors, availablePanelTypes, color, dimensions, escape, initial, maxFans, normalize, requestText, rows, sanitize } from './config.js';
+import { availableColors, availablePanelTypes, color, dimensions, escape, initial, maxFans, normalize, requestText, rows, sanitize, snapshot } from './config.js';
+import { bindHardware } from './hardware-editor.js';
 import { scene } from './preview.js';
 import { readState, writeState } from './storage.js';
 import { motion, reveal } from './motion.js';
@@ -14,6 +15,7 @@ const all = selector => [...root.querySelectorAll(selector)];
 const showOrderTracking = bindOrderTracking(root);
 let state = readState('draft') || structuredClone(initial);
 let library = [];
+const hardwareEditor = bindHardware(root, () => state, updateConfig, () => library);
 let libraryError = '';
 let libraryNotice = '';
 let deletedBuild = null;
@@ -119,10 +121,11 @@ function renderHelper() {
     case: state.panelType === 'clear'
       ? 'Прозрачная панель покажет начинку. Для такой компоновки нужно проверить приток воздуха.'
       : 'Цвет рамы и панелей можно сочетать по-разному. Выбранные оттенки сразу видны на корпусе.',
-    parts: 'Можно собрать всё с нуля или использовать ваши детали. Размеры и совместимость требуют отдельной проверки.',
-    summary: 'Характер уже есть! Это эскиз конфигурации — точные модели, совместимость и стоимость ещё предстоит определить.',
+    parts: 'Укажите точные модели. Когда появятся размеры, сокеты или параметры питания, ниже появятся результаты проверки.',
+    summary: 'Проверьте состав и результаты сравнения. Мастерская уточнит стоимость и проверит компоновку перед сборкой.',
   };
-  setText('[data-helper]', hints[state.stage]);
+  const ownCaseHint = 'Укажите модель корпуса и предельные размеры комплектующих из его спецификации.';
+  setText('[data-helper]', state.caseMode === 'own' && state.stage === 'case' ? ownCaseHint : hints[state.stage]);
   const portraits = find('.cf-helper-portraits');
   const previous = portraits.dataset.stage;
   all('[data-mascot-stage]').forEach(image => { image.hidden = image.dataset.mascotStage !== state.stage; });
@@ -138,11 +141,13 @@ function render() {
   renderControls();
   renderHelper();
   find('[data-summary]').innerHTML = rows(state).map(([key, value]) => `<div><dt>${escape(key)}</dt><dd>${escape(value)}</dd></div>`).join('');
-  scene(find('[data-scene=config]'), state, 'config');
+  hardwareEditor.render(state);
+  if (state.caseMode !== 'own') scene(find('[data-scene=config]'), state, 'config');
   renderLibrary();
 }
 
 function navigate(page, stage = state.stage, updateHistory = true) {
+  hardwareEditor.close();
   const previousPage = state.page;
   const previousStage = state.stage;
   state.page = page;
@@ -281,7 +286,7 @@ async function submitOrder(event) {
   try {
     const response = await fetch('./api/orders', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ config: state, buildName: editor.name, contact: { name, phone, email }, comment }),
+      body: JSON.stringify({ config: snapshot(state), buildName: editor.name, contact: { name, phone, email }, comment }),
     });
     const result = await response.json();
     if (!response.ok || !/^\d+$/.test(result.number ?? '')) throw new Error(result.error || 'Не удалось получить подтверждение заказа.');
@@ -524,6 +529,7 @@ function shareVariant(config, name, button, status) {
 }
 
 const actions = {
+  'printed-case': () => { state.caseMode = 'print'; navigate('config', 'case'); },
   computer: () => navigate('config', 'parts'),
   save: () => saveVariant(),
   'save-copy': () => saveVariant(true),
@@ -588,6 +594,7 @@ root.addEventListener('change', event => {
     return;
   }
   if (element.name === 'cf-material') return updateConfig(() => { state.material = element.value; });
+  if (element.dataset.setting === 'caseMode') hardwareEditor.close();
   if (element.dataset.setting) return updateConfig(() => { state[element.dataset.setting] = element.value; });
   if (element.dataset.part) updateConfig(() => { state.parts[element.dataset.part] = element.value; });
 });

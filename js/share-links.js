@@ -1,12 +1,12 @@
-import { sanitize } from './config.js';
+import { snapshot } from './config.js';
 import { cleanName, parseBuildJSON } from './build-files.js';
 
 const route = '#constructor?';
-const maxTokenLength = 8192;
+const maxTokenLength = 64 * 1024;
 const invalidLink = 'Не удалось открыть сборку по ссылке. Ссылка повреждена или имеет неподдерживаемый формат.';
 
 export function buildShareURL(config, name, baseURL) {
-  const value = { ...sanitize(config), page: 'config', stage: 'case', name: cleanName(name) };
+  const value = { ...snapshot(config), page: 'config', stage: 'case', name: cleanName(name) };
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
   const token = btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');

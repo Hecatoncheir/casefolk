@@ -11,6 +11,19 @@ await mkdir(output, { recursive: true });
 for (const entry of ['index.html', 'brand.html', 'styles.css', 'brand.css', 'js', 'assets', 'downloads']) {
   await cp(path.join(root, entry), path.join(output, entry), { recursive: true });
 }
+const shopname = process.env.CASEFOLK_ICECAT_SHOPNAME;
+if (shopname) {
+  if (!/^[a-zA-Z0-9._@-]{1,120}$/.test(shopname)) throw new Error('Проверьте имя пользователя Icecat.');
+  const html = path.join(output, 'index.html');
+  await writeFile(html, (await readFile(html, 'utf8')).replace('content="openicecat-live"', `content="${shopname}"`));
+}
+const resolverOrigin = process.env.CASEFOLK_OZON_API_ORIGIN;
+if (resolverOrigin) {
+  const url = new URL(resolverOrigin);
+  if (url.protocol !== 'https:' || url.href !== url.origin + '/') throw new Error('Для сервера Ozon укажите HTTPS-адрес Casefolk без пути.');
+  const html = path.join(output, 'index.html');
+  await writeFile(html, (await readFile(html, 'utf8')).replace('content="./api/ozon/"', `content="${url.origin}/casefolk/api/ozon/"`));
+}
 await writeFile(path.join(output, '.nojekyll'), '');
 
 async function filesIn(directory) {

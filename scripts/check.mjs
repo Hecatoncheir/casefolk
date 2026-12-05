@@ -13,7 +13,7 @@ for (const name of files) {
   assert.match(source, /<path\b/, `${name}: нет векторных контуров`);
   assert.doesNotMatch(source, /<(?:image|foreignObject|script)\b|data:image|base64|(?:href|src)=["']https?:/i, `${name}: растровый или внешний ресурс`);
 }
-for (const name of ['index.html', 'brand.html', 'styles.css', 'brand.css', 'js/app.js', 'js/config.js', 'js/preview.js', 'js/storage.js', 'js/motion.js', 'js/build-files.js', 'js/build-library.js', 'js/build-gallery.js', 'js/share-links.js', 'js/order-status.js', 'js/order-tracking.js', 'scripts/serve.mjs', 'server/app.mjs', 'server/orders.mjs', 'server/admin.html', 'server/admin.js', 'server/order-calendar.js', 'server/order-filters.js', 'server/admin-notifications.js', 'server/notifications.mjs', 'server/email-address.mjs', 'server/order-email.mjs']) {
+for (const name of ['index.html', 'brand.html', 'styles.css', 'brand.css', 'js/app.js', 'js/config.js', 'js/hardware.js', 'js/hardware-editor.js', 'js/icecat.js', 'js/product-query.js', 'server/ozon.mjs', 'js/preview.js', 'js/storage.js', 'js/motion.js', 'js/build-files.js', 'js/build-library.js', 'js/build-gallery.js', 'js/share-links.js', 'js/order-status.js', 'js/order-tracking.js', 'scripts/serve.mjs', 'server/app.mjs', 'server/orders.mjs', 'server/admin.html', 'server/admin.js', 'server/order-calendar.js', 'server/order-filters.js', 'server/admin-notifications.js', 'server/notifications.mjs', 'server/email-address.mjs', 'server/order-email.mjs']) {
   const source = await readFile(new URL(name, root), 'utf8');
   assert.doesNotMatch(source, /window\.openai|globalThis\.Tweak|__CASEFOLK|data:image/, `${name}: осталась зависимость от макета`);
   if (/\.m?js$/.test(name)) {
